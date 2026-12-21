@@ -2,9 +2,9 @@
 
 Монитор для второго экрана на Windows 11 x64. Показывает температуры CPU и GPU, в играх — FPS и 1% low, в рабочих программах — память и загрузку процесса.
 
-**[Скачать установщик](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.2/Pulse-1.6.2-setup-win-x64.msi)**　·　**[Скачать архив](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.2/Pulse-1.6.2-portable-win-x64.zip)**　·　[Видео · 51 с](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.2/Pulse-overview.mp4)　·　[Все 16 видов](docs/README.md)
+**[Скачать установщик](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.3/Pulse-1.6.3-setup-win-x64.msi)**　·　**[Скачать архив](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.3/Pulse-1.6.3-portable-win-x64.zip)**　·　[Видео · 51 с](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.3/Pulse-overview.mp4)　·　[Все 16 видов](docs/README.md)
 
-[![Pulse на рабочем столе Windows](docs/preview.webp)](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.2/Pulse-overview.mp4)
+[![Pulse на рабочем столе Windows](docs/preview.webp)](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.3/Pulse-overview.mp4)
 
 Pulse сам ведёт локальные журналы. Добавлены [100 игр](GameCatalog.txt) и [53 рабочих приложения и рендерера](WorkApps.txt), включая Blender, Cinema 4D и After Effects.
 
@@ -21,6 +21,8 @@ Pulse сам ведёт локальные журналы. Добавлены [1
 **Если у тебя версия 1.5.1 или более ранняя**, закрой Pulse и один раз запусти новый установщик поверх старой версии. Для переносной копии распакуй новый архив в ту же папку с заменой файлов. Настройки, список игр, логи и снимки сохранятся.
 
 ### Управление
+
+Наведи мышь на график FPS, чтобы увидеть время просадки, температуру и загрузку в ту же секунду. Клавиша **T** переключает период между 1, 5 и 15 минутами. [Посмотреть в действии · 12 с](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.3/Pulse-ui.mp4)
 
 **F1**, **G** или щелчок по блоку «Видеокарта» открывают диагностику. Если карт несколько, выбери нужную. Pulse запомнит выбор.
 

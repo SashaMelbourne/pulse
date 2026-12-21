@@ -1,4 +1,4 @@
-Pulse 1.6.2  ·  Sasha Kovalev
+Pulse 1.6.3  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -27,7 +27,7 @@ If the check fails, retry later or open Releases.
 
 Before 1.6.0, close Pulse and run the new installer once. For portable
 copies, extract the new archive over the existing folder. Keep pulse.ini,
-games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.2.
+games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.3.
 
 DIAGNOSTICS AND GPU SELECTION
 Click the Graphics card tile or press F1 or G. Diagnostics shows the

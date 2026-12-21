@@ -1,4 +1,4 @@
-Pulse 1.6.2  ·  作者 Sasha Kovalev
+Pulse 1.6.3  ·  作者 Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 开始使用
@@ -26,7 +26,7 @@ GitHub 上的稳定版本。可在更新窗口关闭自动检查。离线时仍�
 
 从 1.6.0 之前的版本升级时，请先关闭 Pulse，再运行一次新版安装程序。
 便携版请将新版压缩包解压至原文件夹并覆盖程序文件。请保留 pulse.ini、
-games.txt、Logs 和 Screenshots。升级到 1.6.2 无需重新安装正常工作的传感器。
+games.txt、Logs 和 Screenshots。升级到 1.6.3 无需重新安装正常工作的传感器。
 
 诊断与显卡选择
 按 F1、G 或点击“显卡”区域可打开诊断窗口，查看 Windows 和 .NET 版本、驱动程序
