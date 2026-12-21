@@ -1,6 +1,6 @@
 # Pulse на рабочем столе
 
-[К проекту](../README.md)　·　[Ролик в 1440p](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.0/Pulse-overview.mp4)
+[К проекту](../README.md)　·　[Ролик в 1440p](https://github.com/SashaMelbourne/pulse/releases/download/v1.6.1/Pulse-overview.mp4)
 
 Окна отрисованы в Pulse поверх макета рабочего стола Windows 11 с разрешением 1920 × 1080. Показания демонстрационные. Нажми на изображение, чтобы открыть его в полном размере.
 

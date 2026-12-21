@@ -1,4 +1,4 @@
-Pulse 1.6.0  ·  Sasha Kovalev
+Pulse 1.6.1  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -27,7 +27,7 @@ If the check fails, retry later or open Releases.
 
 Before 1.6.0, close Pulse and run the new installer once. For portable
 copies, extract the new archive over the existing folder. Keep pulse.ini,
-games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.0.
+games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.1.
 
 DIAGNOSTICS AND GPU SELECTION
 Click the Graphics card tile or press F1 or G. Diagnostics shows the
@@ -72,6 +72,9 @@ a process, add blender.exe= (or another filename) to games.txt and restart.
 
 RECORDING
 While Pulse is running, detected games get a local CSV log and TXT summary.
+Call of Duty recording starts when the game has a window. Background shader
+preloading without a window is ignored. Minimizing keeps the session alive.
+If the window closes but the process remains, logging ends after 3 seconds.
 This version adds 100 games. Pulse reads their icons from local game files.
 Samples update about once a second. Charts cover 1, 5 or 15 minutes.
 1% low averages the individual frame rates of the slowest 1% of frames in

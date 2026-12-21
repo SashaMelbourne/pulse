@@ -14,6 +14,55 @@ namespace Pulse {
   public readonly WorkMeter Work;
   public Game(uint id,string name,string file,bool work=false){Name=name;Id=id;File=file;if(work)Work=new WorkMeter();}
  }
+ // Battle.net can run the game executable just to populate its shader cache.
+ // Verify the window belongs to this PID. Focus, caption and FPS are not required.
+ internal sealed class GameWindow {
+  delegate bool WindowVisitor(IntPtr hwnd,IntPtr data);
+  [StructLayout(LayoutKind.Sequential)]struct Rect {public int left,top,right,bottom;}
+  [DllImport("user32.dll")]static extern bool EnumWindows(WindowVisitor visitor,IntPtr data);
+  [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+  [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")]static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr hwnd,out Rect rect);
+  [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int GetWindowLong(IntPtr hwnd,int field);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr hwnd,StringBuilder name,int size);
+  readonly uint pid;
+  readonly WindowVisitor visit;
+  IntPtr window;
+  long lastSeen=-1;
+  public GameWindow(uint process){pid=process;visit=Find;}
+  internal static bool Required(string file,string title){
+   return file.Equals("cod.exe",StringComparison.OrdinalIgnoreCase)||
+    file.Equals("cod22-cod.exe",StringComparison.OrdinalIgnoreCase)||
+    file.Equals("ModernWarfare.exe",StringComparison.OrdinalIgnoreCase)||
+    file.Equals("BlackOpsColdWar.exe",StringComparison.OrdinalIgnoreCase)||
+    title.StartsWith("Call of Duty",StringComparison.OrdinalIgnoreCase);
+  }
+  bool Candidate(IntPtr hwnd){
+   uint id;Rect rect;
+   if(GetWindowThreadProcessId(hwnd,out id)==0||id!=pid||!IsWindowVisible(hwnd))return false;
+   const int extendedStyle=-20,toolWindow=0x80;
+   if((GetWindowLong(hwnd,extendedStyle)&toolWindow)!=0)return false;
+   return IsIconic(hwnd)||(GetClientRect(hwnd,out rect)&&rect.right>=320&&rect.bottom>=180);
+  }
+  bool Find(IntPtr hwnd,IntPtr data){
+   if(!Candidate(hwnd))return true;
+   var name=new StringBuilder(128);
+   if(GetClassName(hwnd,name,name.Capacity)==0)return true;
+   string kind=name.ToString();
+   if(kind=="#32770"||kind=="ConsoleWindowClass")return true;
+   window=hwnd;return false;
+  }
+  internal bool Active(long now){
+   if(window==IntPtr.Zero||!Candidate(window)){
+    window=IntPtr.Zero;
+    EnumWindows(visit,IntPtr.Zero);
+   }
+   if(window!=IntPtr.Zero){lastSeen=now;return true;}
+   // Allow a short gap while switching display modes, only after a real window.
+   return lastSeen>=0&&now-lastSeen<3*Stopwatch.Frequency;
+  }
+ }
  internal sealed class GameScan {
   [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
   struct Entry {
@@ -35,6 +84,7 @@ namespace Pulse {
   readonly Dictionary<uint,string> previous=new Dictionary<uint,string>();
   readonly HashSet<uint> workIds=new HashSet<uint>();
   readonly Dictionary<uint,string> titles=new Dictionary<uint,string>();
+  readonly Dictionary<uint,GameWindow> windows=new Dictionary<uint,GameWindow>();
   static readonly Regex skip=new Regex(@"launcher|installer|modmanager|crash|helper|bootstrap|anticheat|easyanti|reporter|overlay|unins|updater|setup|redist|service|server|_be\.|_eac|eac_eos|eosoverlay|battleye|battle\.net|wallpaper|benchmark|webview|diagnostic|prereq|browser|unitycrash|cef|subprocess|bugreport|^start_|^steam|^epicgames|^inputs?ervice|editor|^vrmonitor|^vrcompositor|^vrwebhelper|streaming|^python|^cmd\.|^conhost\.|^rundll32\.|^pulse(\.|$)|^node\.|^powershell\.|^javaw?\.|^msedge|^error|^unrealcef|^splash",RegexOptions.IgnoreCase|RegexOptions.Compiled);
   static readonly Regex dirs=new Regex(@"\\(?:steamapps\\common|epic games|epic|gog games|xboxgames|riot games|ubisoft game launcher\\games|ea games|battle\.net\\games|games)\\([^\\]+)\\",RegexOptions.IgnoreCase|RegexOptions.Compiled);
   // A single lookup for a known process. Read the path only for ambiguous names.
@@ -149,7 +199,8 @@ PioneerGame=ARC Raiders";
     return result;
    }
    var app=Workloads.Match(file,path);if(app!=null)return app;
-   if(skip.IsMatch(file))return "";
+   if(skip.IsMatch(file)||file.Equals("CODSecureAttestationWizard.exe",StringComparison.OrdinalIgnoreCase)||
+    file.Equals("ccsdownloader.exe",StringComparison.OrdinalIgnoreCase))return "";
    if(file.EndsWith("-Win64-Shipping.exe",StringComparison.OrdinalIgnoreCase)||file.EndsWith("-WinGDK-Shipping.exe",StringComparison.OrdinalIgnoreCase))return file.Substring(0,file.LastIndexOf("-Win",StringComparison.OrdinalIgnoreCase));
    if(String.IsNullOrEmpty(path))return "";
    var match=dirs.Match(path);
@@ -157,7 +208,8 @@ PioneerGame=ARC Raiders";
    if(byWindows.Contains(path))return Path.GetFileNameWithoutExtension(file);
    return "";
   }
-  public List<Game> Read(){
+  public List<Game> Read(){return Read(Stopwatch.GetTimestamp());}
+  internal List<Game> Read(long now){
    var list=new List<Game>();var seen=new HashSet<uint>();
    var snap=CreateToolhelp32Snapshot(2,0);
    if(snap==new IntPtr(-1))return null;
@@ -171,16 +223,22 @@ PioneerGame=ARC Raiders";
      if(!previous.TryGetValue(e.id,out old)||old!=e.exe){
       previous[e.id]=e.exe;
       workIds.Remove(e.id);
+      windows.Remove(e.id);
       if(Workloads.Known(e.exe)){
        title=Match(e.exe,Locate(e.id));
        if(!String.IsNullOrEmpty(title))workIds.Add(e.id);
       }else if(!overrides.TryGetValue(e.exe,out title)&&(NeedsPath(e.exe)||!known.TryGetValue(e.exe,out title)))
        title=skip.IsMatch(e.exe)?"":Match(e.exe,Locate(e.id));
       titles[e.id]=title;
+      if(!String.IsNullOrWhiteSpace(title)&&!workIds.Contains(e.id)&&GameWindow.Required(e.exe,title))
+       windows[e.id]=new GameWindow(e.id);
      }
-     if(titles.TryGetValue(e.id,out title)&&!String.IsNullOrWhiteSpace(title))list.Add(new Game(e.id,title,e.exe,workIds.Contains(e.id)));
+     if(!titles.TryGetValue(e.id,out title)||String.IsNullOrWhiteSpace(title))continue;
+     GameWindow gameWindow;
+     if(windows.TryGetValue(e.id,out gameWindow)&&!gameWindow.Active(now))continue;
+     list.Add(new Game(e.id,title,e.exe,workIds.Contains(e.id)));
     }while(Process32NextW(snap,ref e));
-    foreach(uint id in new List<uint>(previous.Keys))if(!seen.Contains(id)){previous.Remove(id);titles.Remove(id);workIds.Remove(id);}
+    foreach(uint id in new List<uint>(previous.Keys))if(!seen.Contains(id)){previous.Remove(id);titles.Remove(id);workIds.Remove(id);windows.Remove(id);}
    } finally {CloseHandle(snap);}
    return list;
   }

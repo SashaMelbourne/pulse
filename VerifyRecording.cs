@@ -160,6 +160,62 @@ class VerifyRecording {
   Console.WriteLine("PASS 100 titles, 115 EXEs, 100 simulated recordings with FPS, 11 helpers, collision handling and overrides");
  }
 
+ static void GameWindowChecks(string folder,EventLogFeed events){
+  foreach(string exe in new[]{"CoD.Exe","cod22-cod.exe","ModernWarfare.exe","BlackOpsColdWar.exe"})
+   Check(GameWindow.Required(exe,"My custom title"),"custom title "+exe);
+  Check(GameWindow.Required("other.exe","Call of Duty HQ"),"folder match");
+  Check(!GameWindow.Required("cs2.exe","Counter-Strike 2"),"independent game");
+  var regular=new GameScan(new string[0]);
+  foreach(string exe in new[]{"codCrashHandler.exe","CODBrokerService.exe","CODSecureAttestationWizard.exe","ccsdownloader.exe"})
+   Check(regular.Match(exe,@"D:\Games\Call of Duty\_retail_\"+exe)=="","CoD utility "+exe);
+
+  uint pid;
+  string file;
+  using(var self=System.Diagnostics.Process.GetCurrentProcess()){
+   pid=(uint)self.Id;file=Path.GetFileName(self.MainModule.FileName);
+  }
+  // Only the test process is mapped. No game, launcher or driver is started.
+  string[] rules={file+"=Call of Duty"};
+  var scan=new GameScan(rules);
+  var gate=new GameWindow(pid);
+  long second=System.Diagnostics.Stopwatch.Frequency;
+  var win=new Window{Width=640,Height=360,WindowStyle=WindowStyle.None,ShowActivated=false,
+   Opacity=0,ShowInTaskbar=true,Title=""};
+  using(var rec=new Recorder(folder)){
+    Func<int,List<Game>> own=t=>scan.Read(t*second).Where(g=>g.Id==pid).ToList();
+   try{
+    for(int i=0;i<3;i++){
+     rec.Record(S(i),events,own(i));
+     Check(!gate.Active(i*second)&&!rec.PrimaryRecording&&rec.FrameTarget==0&&rec.Name=="","shader preloading");
+    }
+    Check(Directory.GetFiles(folder).Length==0,"no shader log");
+    win.Width=96;win.Height=64;win.Show();win.UpdateLayout();
+    Check(!gate.Active(3*second)&&own(3).Count==0,"tiny helper window");
+    win.Width=640;win.Height=360;win.UpdateLayout();
+    var play=S(4);play.Fps=double.NaN;play.FpsPid=0;
+    rec.Record(play,events,own(4));
+    Check(gate.Active(4*second)&&rec.FirstId==pid&&rec.PrimaryRecording&&rec.FrameTarget==pid,"game window without FPS");
+    Check(!new GameWindow(pid+1).Active(4*second),"unrelated window");
+    win.WindowState=WindowState.Minimized;
+    Check(gate.Active(20*second)&&new GameScan(rules).Read().Any(g=>g.Id==pid),"minimized on startup");
+    rec.Record(S(20),events,own(20));
+    win.WindowState=WindowState.Normal;win.Hide();
+    Check(gate.Active(22*second),"brief display transition");
+    rec.Record(S(22),events,own(22));
+    win.Show();
+    Check(gate.Active(23*second),"window returned");
+    rec.Record(S(23),events,own(23));
+    Check(rec.PrimaryRecording&&rec.Since==play.At&&Directory.GetFiles(folder,"*.csv").Length==1,"continuous recording");
+    win.Close();
+    Check(!new GameScan(rules).Read().Any(g=>g.Id==pid),"start Pulse after closing game");
+    Check(!gate.Active(26*second),"orphan process timeout");
+    rec.Record(S(26),events,own(26));
+    Check(!rec.PrimaryRecording&&rec.FirstId==0&&rec.FrameTarget==0&&rec.Name=="","no stale REC or frame target");
+   }finally{if(win.IsLoaded)win.Close();}
+  }
+  Console.WriteLine("PASS CoD shader preload, live window, minimize, window recreation, late launch and background exit");
+ }
+
  static void WorkChecks(string root,EventLogFeed events){
   var scan=new GameScan(new string[0]);
   int products=0,files=0;
@@ -237,6 +293,7 @@ class VerifyRecording {
    var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recording-"+Guid.NewGuid().ToString("N"))).FullName;
    using(var feed=new Feed()){
     var events=feed.Events;events.Reset();events.Available=true;
+    GameWindowChecks(Directory.CreateDirectory(Path.Combine(folder,"windows")).FullName,events);
     PathChecks(Directory.CreateDirectory(Path.Combine(folder,"paths")).FullName,events);CatalogChecks(folder,events);WorkChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
     Check(Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))==2&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("en-US"))==1&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))==0,"UI culture");
     for(int n=0;n<3;n++){

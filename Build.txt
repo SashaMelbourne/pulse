@@ -1,4 +1,4 @@
-Пульс 1.6.0 • Windows 11 x64, .NET Framework 4.8+ с WPF, PowerShell 7
+Пульс 1.6.1 • Windows 11 x64, .NET Framework 4.8+ с WPF, PowerShell 7
 
 Запусти Rebuild.ps1 из отдельной распакованной папки. Скрипт проверит SHA-256
 трёх зависимостей с GitHub и соберёт программу в папку bin. Сборка не меняет
