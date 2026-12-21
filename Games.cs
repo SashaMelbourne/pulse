@@ -267,7 +267,8 @@ PioneerGame=ARC Raiders";
   int count,hasCpu,hasGpu,whea,displays,alerts,thermalSamples,thermalKnown,eventsKnown;
   internal PendingSummary Pending {get;private set;}
   double csum,gsum,thermalSec;
-  double fpsSum,fpsMax;int fpsCount;
+  double fpsSum,fpsMax,fpsMin;int fpsCount;
+  string minimumDetails;
   DateTime last;
   bool prevThermal;
   string notice="";
@@ -292,7 +293,12 @@ PioneerGame=ARC Raiders";
    if(changed&&!adapters.Contains(s.GpuName))adapters.Add(s.GpuName);
    Data.Add(s);count++;
    bool fps=Game.Work==null&&Game.Id==s.FpsPid&&!double.IsNaN(s.Fps);
-   if(fps){fpsSum+=s.Fps;fpsMax=Math.Max(fpsMax,s.Fps);fpsCount++;}
+   if(fps){
+    // The feed may clear FPS on this shared sample after a target switch.
+    // Capture the first occurrence of the minimum before that happens.
+    if(fpsCount==0||s.Fps<fpsMin){fpsMin=s.Fps;minimumDetails=MinimumDetails(s);}
+    fpsSum+=s.Fps;fpsMax=Math.Max(fpsMax,s.Fps);fpsCount++;
+   }
    if(!double.IsNaN(s.CpuTemp)){csum+=s.CpuTemp;hasCpu++;}
    if(!double.IsNaN(s.Gpu)){gsum+=s.Gpu;hasGpu++;}
    bool available=feed.Available;
@@ -319,6 +325,14 @@ PioneerGame=ARC Raiders";
    if(count%5==1)csv.Flush();
    if(Pending==null?count%60==1:s.At>=Pending.RetryAt)Summarize(Lang.T("Запись продолжается",language));
   }
+  string Reading(double value,string unit){return (double.IsNaN(value)?"—":Num(value))+" "+unit;}
+  string MinimumDetails(Sample s){
+   return Lang.T("Минимум по секундным замерам",language)+"  "+Num(s.Fps)+" FPS    ·    "+
+    s.At.ToLocalTime().ToString("HH:mm:ss",CultureInfo.InvariantCulture)+Environment.NewLine+
+    "CPU  "+Reading(s.CpuLoad,"%")+"  /  "+Reading(s.CpuTemp,"°C")+"    ·    "+
+    "GPU  "+Reading(s.GpuLoad,"%")+"  /  "+Reading(s.Gpu,"°C")+"    ·    "+
+    (s.Shared?Lang.T("Общая память GPU",language):"VRAM")+"  "+Reading(s.Vram,Lang.T("ГиБ",language));
+  }
   string Coverage(int known){return known==count?"":Lang.T("    ·    данные за ",language)+known+Lang.T(" из ",language)+count+Lang.T(" замеров",language);}
   string Peak(int i,string unit){return double.IsNaN(Data.Peaks[i])?Lang.T("нет данных",language):Num(Data.Peaks[i])+" "+unit;}
   void Summarize(string title){
@@ -344,6 +358,8 @@ PioneerGame=ARC Raiders";
     (eventsKnown==0?Lang.T("нет данных",language):displays+Coverage(eventsKnown)));
    t.AppendLine(Lang.T("Замеров с предупреждениями по датчикам    ",language)+alerts);
    if(notice!="")t.AppendLine(Lang.T("Последнее предупреждение    ",language)+notice);
+   if(minimumDetails!=null)t.AppendLine().AppendLine(minimumDetails)
+    .AppendLine(Lang.T("В замеры могут попасть меню и загрузочные экраны.",language));
    t.AppendLine().AppendLine(Lang.T("Пустые поля CSV означают, что показания недоступны. Учитывается только время наблюдения.",language));
    var summary=new PendingSummary(FileBase+".txt",t.ToString());
    Pending=summary.TryWrite(last)?null:summary;

@@ -12,9 +12,48 @@ namespace Pulse{
  internal sealed partial class MainWindow{
   [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int TestWindowStyle(IntPtr hwnd,int index);
   [DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out int value,int size);
+  void TestSavedPlaces(){
+   const string first=@"\\.\PULSE_TEST_1",second=@"\\.\PULSE_TEST_2";
+   var source=new Rectangle(-2560,-20,2560,1392);
+   places.Clear();preferredScreen="";
+   if(StartupScreen().DeviceName!=Second().DeviceName)throw new Exception("default display");
+   for(int view=0;view<4;view++){
+    panel.Compact=view>=2;panel.Vertical=(view&1)!=0;
+    var r=Calculate(source,1.25,panel.Compact,panel.Vertical,Rectangle.Empty);
+    r.X=source.Left+(source.Width-r.Width)*view/3;r.Y=source.Bottom-r.Height;
+    RememberPlace(first,source,r);
+    if(RestorePlace(first,source,1.25)!=r)throw new Exception("same-display placement");
+    r.X=source.Right-r.Width;r.Y=source.Top;
+    RememberPlace(second,source,r);
+   }
+   SavePrefs();places.Clear();preferredScreen="";Prefs();
+   if(places.Count!=8||preferredScreen!=second)throw new Exception("saved positions");
+   if(StartupScreen().DeviceName!=Second().DeviceName||preferredScreen!=second)throw new Exception("missing display fallback");
+   foreach(string invalid in new[]{"","4|bad|0|0","0||0|0","1|bad|-1|0","2|bad|0|100001","3|bad|NaN|999"})
+    ReadPlace(invalid);
+   if(places.Count!=8)throw new Exception("invalid placement accepted");
+   int cases=0;
+   foreach(var area in new[]{source,new Rectangle(100,-2160,3840,2112),new Rectangle(-1440,100,1440,2500),new Rectangle(0,40,1280,680)})
+    foreach(double dpi in new[]{1,1.25,1.5,2})
+     for(int view=0;view<4;view++){
+      panel.Compact=view>=2;panel.Vertical=(view&1)!=0;
+      var preset=Calculate(area,dpi,panel.Compact,panel.Vertical,Rectangle.Empty);
+      var a=RestorePlace(first,area,dpi);var b=RestorePlace(second,area,dpi);
+      if(!area.Contains(a)||!area.Contains(b)||a.Size!=preset.Size||b.Size!=preset.Size||
+         a.Bottom!=area.Bottom||b.Right!=area.Right||b.Top!=area.Top||
+         Math.Abs(a.Left-area.Left-(area.Width-a.Width)*view/3.0)>2)
+       throw new Exception("placement reflow "+view+" "+dpi+" "+area);
+      cases++;
+     }
+   preferredScreen=Screen.PrimaryScreen.DeviceName;
+   if(StartupScreen().DeviceName!=preferredScreen)throw new Exception("explicit display");
+   preferredScreen="";places.Clear();
+   Console.WriteLine("PASS "+cases+" saved position checks, settings round trip, absent display, four views across DPI and resolution changes");
+  }
   internal void TestViews(){
    initialPlacement=true;
    ShowInTaskbar=false;
+   TestSavedPlaces();
    panel.Compact=panel.Vertical=panel.Pinned=false;panel.Palette=0;
    ConfigureChrome();
    var hw=new WindowInteropHelper(this).EnsureHandle();
@@ -198,6 +237,60 @@ namespace Pulse{
    MenuOpen=false;InvalidateVisual();UpdateLayout();
    if(!catVisible)throw new Exception("cat missing after menu");
   }
+  internal static void TestCharts(){
+   var h=new History();
+   var t=new ChartHistory();
+   DateTime end=new DateTime(2026,1,2,12,30,0,DateTimeKind.Utc);
+   // The worst second and the hottest second belong to the same bucket.
+   var dip=new Sample{At=end.AddSeconds(-2),Cpu=62,CpuLoad=21,Gpu=73,Fps=42,FpsPid=1,AdapterId="A"};
+   var peak=new Sample{At=end.AddSeconds(-1),Cpu=85,CpuLoad=97,Gpu=76,Fps=144,FpsPid=1,AdapterId="A"};
+   var latest=new Sample{At=end,Cpu=72,Gpu=69,Fps=144,FpsPid=1,AdapterId="A"};
+   h.Add(new Sample{At=end.AddSeconds(-900),Cpu=95});
+   h.Add(new Sample{At=end.AddSeconds(-899),Cpu=57});
+   h.Add(new Sample{At=end.AddSeconds(-8),Cpu=52,Gpu=90,Fps=18,FpsPid=1,AdapterId="A"});
+   h.Add(new Sample{At=end.AddSeconds(-7),Gpu=99,AdapterId="B"});
+   h.Add(new Sample{At=end.AddSeconds(-4),FpsPid=2,Fps=1,AdapterId="A"});
+   h.Add(new Sample{At=end.AddSeconds(-3),FpsPid=1,Fps=144,AdapterId="A"});
+   h.Add(dip);h.Add(peak);h.Add(latest);
+   t.Update(h,60,end.AddSeconds(-5));
+   if(t.At(2,57)!=dip||t.At(2,55)!=null||t.At(2,51)!=null||t.At(1,51)!=null||t.At(0,51)==null)
+    throw new Exception("per-second PID, session and GPU boundaries");
+   foreach(int period in new[]{300,900}){
+    t.Update(h,period,end.AddSeconds(-5));
+    if(t.At(2,59)!=dip||t.FpsTop(59)!=144||t.At(0,59)!=peak||t.Value(t.At(2,59),3)!=21)
+     throw new Exception("lost dip or unrelated peak");
+    if(t.At(2,58)!=null||t.At(1,58)!=null||!double.IsNaN(t.Value(h.Items[2],4)))
+     throw new Exception("gap or old GPU filled in");
+    if(period==900&&t.At(0,0)!=h.Items[1])throw new Exception("oldest 15-minute sample");
+   }
+   h.Add(new Sample{At=end.AddSeconds(1),WorkPid=8,WorkRam=25});
+   var work=new Sample{At=end.AddSeconds(2),WorkPid=9,WorkRam=6};
+   h.Add(work);h.Add(new Sample{At=end.AddSeconds(3),WorkPid=9,WorkRam=3});
+   t.Update(h,300,DateTime.MinValue);
+   if(t.At(2,59)!=work||t.FpsTop(59)!=0||!double.IsNaN(t.Value(dip,2)))throw new Exception("work process history");
+   h.Clear();t.Update(h,300,DateTime.MinValue);
+   if(t.At(2,59)!=null)throw new Exception("empty history");
+   Console.WriteLine("PASS 144-42-144 FPS, aligned samples, 1/5/15 min, missing data, GPU and process changes");
+  }
+  void TestInspection(int w,int h){
+   var now=DateTime.UtcNow;
+   var sample=new Sample{At=now.AddSeconds(-1),Cpu=77,Gpu=67,Fps=42,FpsPid=7,CpuLoad=35,GpuLoad=61};
+   var active=new Sample{At=now,Cpu=65,Gpu=61,Fps=144,FpsPid=7,CpuLoad=39,GpuLoad=81};
+   History.Add(sample);History.Add(active);
+   var original=TimerPixels(w,h);
+   for(int i=0;i<charts.Length;i++){
+    var r=charts[i];
+    var p=new Point(left+(r.Left+58.5*ChartHistory.Step)*scale,top+(r.Top+r.Height/2)*scale);
+    if(!Inspect(p)||Inspect(p)||focusChart!=i||focusColumn!=58)throw new Exception("column hit test");
+    if(TimerPixels(w,h).SequenceEqual(original)||inspected!=sample||History.Now!=active)throw new Exception("live/inspection state");
+    var target=Hit(p);
+    if((i==1&&(target==null||target.Id!="diagnostics"))||(i==2&&(target==null||target.Id!="status")))
+     throw new Exception("chart blocked existing action");
+   }
+   ClearHover();
+   if(!original.SequenceEqual(TimerPixels(w,h)))throw new Exception("chart hover persisted");
+   History.Clear();
+  }
   internal static void TestTimers(){
    using(var feed=new Feed()){
     int count=0;
@@ -208,6 +301,7 @@ namespace Pulse{
      p.Measure(new Size(w,h));p.Arrange(new Rect(0,0,w,h));
      p.TestIdle(w,h);
      p.TestCat();
+     p.TestInspection(w,h);
      p.GameName="Fortnite";
      byte[] reference=null;
      foreach(int time in new[]{599,600,3599,3600,3661,319999,360000}){
@@ -254,7 +348,7 @@ namespace Pulse{
    try{
     RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-    PanelView.TestTimers();new MainWindow().TestViews();app.Shutdown();return 0;
+    PanelView.TestCharts();PanelView.TestTimers();new MainWindow().TestViews();app.Shutdown();return 0;
    }catch(Exception e){Console.WriteLine(e);return 1;}
   }
  }

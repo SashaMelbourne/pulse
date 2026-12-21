@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -8,6 +10,7 @@ using System.Windows.Shell;
 using System.Windows.Threading;
 using Screen=System.Windows.Forms.Screen;
 using Rectangle=System.Drawing.Rectangle;
+using Anchor=System.Drawing.Point;
 
 namespace Pulse {
  internal sealed partial class MainWindow {
@@ -18,8 +21,48 @@ namespace Pulse {
   [StructLayout(LayoutKind.Sequential)]struct Margins{public int l,r,t,b;}
   [DllImport("dwmapi.dll")]static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd,ref Margins margins);
   readonly WindowChrome chrome=new WindowChrome {CaptionHeight=0,CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false};
-  readonly Rectangle[] places=new Rectangle[4];
+  // Only an explicit move selects the startup display. If a monitor is
+  // unplugged, automatic Windows repositioning must not replace its slots.
+  string preferredScreen="";
+  readonly Dictionary<string,Anchor> places=new Dictionary<string,Anchor>(StringComparer.OrdinalIgnoreCase);
   int ViewId{get{return (panel.Vertical?1:0)+(panel.Compact?2:0);}}
+  string PlaceKey(string device){return ViewId.ToString(CultureInfo.InvariantCulture)+"|"+device;}
+  Screen StartupScreen(){
+   return Array.Find(Screen.AllScreens,s=>String.Equals(s.DeviceName,preferredScreen,StringComparison.OrdinalIgnoreCase))??Second();
+  }
+  // Store fractions of the available travel, never the old size in pixels.
+  // This keeps either edge flush across resolution and DPI changes.
+  const int Fraction=100000;
+  static int OffsetFraction(int offset,int travel){
+   return travel<=0?Fraction/2:(int)Math.Round(Math.Min(1,Math.Max(0,(double)offset/travel))*Fraction);
+  }
+  void RememberPlace(string device,Rectangle area,Rectangle bounds){
+   preferredScreen=device;
+   places[PlaceKey(device)]=new Anchor(OffsetFraction(bounds.Left-area.Left,area.Width-bounds.Width),
+                                       OffsetFraction(bounds.Top-area.Top,area.Height-bounds.Height));
+  }
+  Rectangle RestorePlace(string device,Rectangle area,double dpi){
+   var r=Calculate(area,dpi,panel.Compact,panel.Vertical,Rectangle.Empty);
+   Anchor p;
+   if(places.TryGetValue(PlaceKey(device),out p)){
+    r.X=area.Left+(int)Math.Round((area.Width-r.Width)*(double)p.X/Fraction);
+    r.Y=area.Top+(int)Math.Round((area.Height-r.Height)*(double)p.Y/Fraction);
+   }
+   return r;
+  }
+  IEnumerable<string> PlacePrefs(){
+   if(preferredScreen!="")yield return "monitor="+preferredScreen;
+   foreach(var pair in places)
+    yield return String.Format(CultureInfo.InvariantCulture,"position={0}|{1}|{2}",pair.Key,pair.Value.X,pair.Value.Y);
+  }
+  void ReadPlace(string value){
+   string[] p=value.Split('|');
+   int x,y;
+   if(p.Length!=4||p[0].Length!=1||p[0][0]<'0'||p[0][0]>'3'||p[1].Length==0||p[1].Length>64||
+      !int.TryParse(p[2],NumberStyles.None,CultureInfo.InvariantCulture,out x)||x>Fraction||
+      !int.TryParse(p[3],NumberStyles.None,CultureInfo.InvariantCulture,out y)||y>Fraction)return;
+   places[p[0]+"|"+p[1]]=new Anchor(x,y);
+  }
   bool arranging,refitQueued,interacting;
   [DllImport("user32.dll")]static extern bool GetCursorPos(out System.Drawing.Point p);
   [StructLayout(LayoutKind.Sequential)]struct WindowPos{
@@ -52,7 +95,11 @@ namespace Pulse {
    if(Mouse.Captured==this)Mouse.Capture(null);
    if(closing||moveTarget==moveStart)return;
    var monitor=Screen.FromHandle(handle);
-   Fit(AfterMove(monitor,moveTarget));
+   Rectangle dropped=AfterMove(monitor,moveTarget);
+   Fit(dropped);
+   double dpi;
+   RememberPlace(monitor.DeviceName,Work(monitor,out dpi),dropped);
+   SavePrefs();
   }
   // Preserve the actual drop position, including a partial overhang.
   // A full-height strip follows the destination work area. Shrink a wide
@@ -124,7 +171,7 @@ namespace Pulse {
   }
   Rectangle Place(Screen monitor,Rectangle previous=default(Rectangle)){
    double dpi;Rectangle b=Work(monitor,out dpi);
-   return Calculate(b,dpi,panel.Compact,panel.Vertical,previous);
+   return previous.IsEmpty?RestorePlace(monitor.DeviceName,b,dpi):Calculate(b,dpi,panel.Compact,panel.Vertical,previous);
   }
   void Fit(Rectangle r){
    if(handle==IntPtr.Zero||closing||WindowState==WindowState.Minimized||r.IsEmpty||Bounds()==r)return;
@@ -143,12 +190,11 @@ namespace Pulse {
   }
   void ChangeLayout(bool compact){
    var scr=Screen.FromHandle(handle);
-   places[ViewId]=panel.Fullscreen?saved:Bounds();
    if(compact)panel.Compact=!panel.Compact;
    else panel.Vertical=!panel.Vertical;
    panel.Fullscreen=false;
    ConfigureChrome();
-   Fit(Place(scr,places[ViewId]));QueueRefit();SavePrefs();
+   Fit(Place(scr));QueueRefit();SavePrefs();
   }
   void Switch(){
    var arr=Screen.AllScreens;
@@ -157,6 +203,7 @@ namespace Pulse {
    var next=arr[(i+1)%arr.Length];
    saved=Place(next);
    Fit(panel.Fullscreen?next.Bounds:saved);
+   preferredScreen=next.DeviceName;SavePrefs();
    Dispatcher.BeginInvoke(new Action(delegate{
     if(!closing){Fit(panel.Fullscreen?next.Bounds:Place(next));QueueRefit();}
    }),DispatcherPriority.Loaded);

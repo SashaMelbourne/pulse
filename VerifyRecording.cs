@@ -102,6 +102,35 @@ class VerifyRecording {
   events.Available=true;events.Reset();
   Console.WriteLine("PASS 28 CSV columns, missing metrics, unknown vs zero and partial coverage, game-scoped events");
  }
+ static void MinimumFps(string folder,EventLogFeed events){
+  int saved=Lang.Index;
+  try{
+   for(int lang=0;lang<3;lang++){
+    Lang.Index=lang;
+    string label=new[]{"Минимум по секундным замерам","Lowest one-second sample","最低单秒帧率"}[lang];
+    string file;
+    using(var log=new GameLog(new Game(1,"Minimum"+lang,"Game.exe"),folder,events,S(0))){
+     file=log.FileBase;Lang.Index=(lang+1)%3;
+     var other=S(0);other.FpsPid=2;other.Fps=2;log.Append(other,events);
+     Check(!File.ReadAllText(file+".txt").Contains(label),"no minimum for a different game");
+     var unavailable=S(1);unavailable.Fps=double.NaN;log.Append(unavailable,events);
+     log.Append(S(2),events);
+     var low=S(3);low.Fps=39.5;low.CpuLoad=41;low.GpuLoad=98;low.Cpu=double.NaN;low.Hot=72;
+     low.Gpu=lang==2?double.NaN:69;low.Shared=lang==2;low.Vram=6.25;
+     log.Append(low,events);low.Fps=double.NaN;low.FpsPid=0;
+     var tie=S(4);tie.Fps=39.5;log.Append(tie,events);
+     if(lang==0)for(int i=5;i<940;i++)log.Append(S(i),events);
+    }
+    string txt=File.ReadAllText(file+".txt");
+    string at=zero.AddSeconds(3).ToLocalTime().ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
+    Check(txt.Contains(label+"  "+(lang==0?"39,5":"39.5")+" FPS    ·    "+at),"first minimum retained beyond history in recording language");
+    Check(txt.Contains("CPU  41 %  /  72 °C")&&txt.Contains("GPU  98 %  /  "+(lang==2?"—":"69")+" °C"),"minimum sample CPU and GPU");
+    Check(txt.Contains(new[]{"VRAM  6,25 ГиБ","VRAM  6.25 GiB","共享显存  6.25 GiB"}[lang]),"minimum sample memory");
+    Check(txt.Contains(new[]{"загрузочные экраны","loading screens","加载画面"}[lang]),"menu and loading caveat");
+   }
+  }finally{Lang.Index=saved;}
+  Console.WriteLine("PASS per-game minimum FPS, local time, context, ties, missing sensors and recording language");
+ }
  static void Snapshots(string folder,Feed feed){
   var panel=new PanelView{Live=feed};
   panel.History.Add(S(0));panel.Measure(new Size(720,450));panel.Arrange(new Rect(0,0,720,450));panel.UpdateLayout();
@@ -296,6 +325,7 @@ class VerifyRecording {
    using(var feed=new Feed()){
     var events=feed.Events;events.Reset();events.Available=true;
     GameWindowChecks(Directory.CreateDirectory(Path.Combine(folder,"windows")).FullName,events);
+    MinimumFps(folder,events);
     PathChecks(Directory.CreateDirectory(Path.Combine(folder,"paths")).FullName,events);CatalogChecks(folder,events);WorkChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
     Check(Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))==2&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("en-US"))==1&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))==0,"UI culture");
     for(int n=0;n<3;n++){

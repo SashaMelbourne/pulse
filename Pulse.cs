@@ -46,7 +46,7 @@ namespace Pulse {
   bool initialPlacement;
   void SavePrefs(){
    try{File.WriteAllLines(settings,new[]{"language="+Lang.Index,"gpu="+feed.Graphics.Selected,"gpuModel="+feed.Graphics.Model,"sensorsOffered="+(offered?1:0),"theme="+panel.Palette,"period="+panel.Period,"pin="+(panel.Pinned?1:0),
-    "vertical="+(panel.Vertical?1:0),"compact="+(panel.Compact?1:0)});}catch{}
+    "vertical="+(panel.Vertical?1:0),"compact="+(panel.Compact?1:0)}.Concat(PlacePrefs()));}catch{}
   }
   void Prefs(){
    try{
@@ -54,6 +54,8 @@ namespace Pulse {
     foreach(var item in File.ReadAllLines(settings)){
      string[] a=item.Split('=');int i;
      if(a.Length==2&&a[0]=="gpuModel")feed.Graphics.SavedModel=a[1];
+     if(a.Length==2&&a[0]=="monitor"&&a[1].Length<=64)preferredScreen=a[1];
+     if(a.Length==2&&a[0]=="position")ReadPlace(a[1]);
      if(a.Length==2&&int.TryParse(a[1],out i)&&i>=0&&i<(a[0]=="theme"?4:a[0]=="gpu"?128:3)){
       if(a[0]=="gpu")feed.Graphics.Selected=i;
       if(a[0]=="sensorsOffered")offered=i==1;
@@ -78,11 +80,11 @@ namespace Pulse {
     handle=new WindowInteropHelper(this).Handle;
     HwndSource.FromHwnd(handle).AddHook(OnNativeMessage);
     ApplyBackdrop();
-    Fit(Place(Second()));
+    Fit(Place(StartupScreen()));
    };
    Loaded+=delegate{
     if(initialPlacement)return;initialPlacement=true;
-    Fit(Place(Second()));ApplyBackdrop();
+    Fit(Place(StartupScreen()));ApplyBackdrop();
     SystemEvents.DisplaySettingsChanged+=ScreenChange;
     feed.Start();
     timer.Interval=TimeSpan.FromMilliseconds(250);

@@ -62,7 +62,12 @@ namespace Pulse {
     y+=dy;
    }
    Rule(37,y,360,grid);
-   Txt(Lang.T(History.Summary(Live.Events,Stale).Detail),37,y+49,19,ink,Font,0,360);
+   var state=History.Summary(Live.Events,Stale);
+   if(History.LastMessage!=""&&(state.Tone==Tone.Good||state.Title==Lang.T("Наблюдение"))){
+    Txt(Lang.T("Последнее предупреждение    ").TrimEnd(),37,y+24,17.5,muted,Font,0,258);
+    Txt(History.LastAlarm.ToLocalTime().ToString("HH:mm:ss"),397,y+24,18.5,muted,TimerFont,2);
+    Txt(Lang.T(History.LastMessage),37,y+51,18.5,ink,Font,0,360);
+   }else Txt(state.Detail,37,y+49,19,ink,Font,0,360);
    Txt(Lang.T("К показателям    Esc"),397,H-61,21,ink,Medium,2);
    Register("status",21,H-108,396,98,Lang.T("К показателям"));
   }

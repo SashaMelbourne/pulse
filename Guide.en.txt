@@ -54,6 +54,8 @@ J cycles languages. The first launch follows Windows, with English as fallback.
 V switches between landscape and portrait. B toggles compact mode.
 C cycles four themes. D toggles light and dark. T changes graph history.
 M moves to the next display. P pins the window. F11 toggles full screen.
+Pulse remembers each layout's position on each display. On startup it uses
+the last display you chose if that display is connected.
 I opens metrics and events. F8 saves a snapshot in Screenshots. L opens Logs.
 These folder names stay the same in all languages. Files from older versions
 remain in their original folders.
@@ -63,8 +65,8 @@ WORK APPS
 Pulse recognizes 53 work apps and renderers, including Blender, Cinema 4D
 and After Effects. Logging begins when Pulse detects a process. When
 there is no game, the FPS tile shows the selected process's working set
-in physical memory. Press I to see its CPU usage as a share of the
-whole PC. Shared memory may appear in multiple processes. The busiest app
+in physical memory, its share of total CPU capacity and system RAM usage.
+Press I for peak CPU usage. Shared memory may appear in multiple processes. The busiest app
 gets priority by CPU, then RAM. Games take priority over work apps.
 Each recognized work process gets its own CSV and TXT, even during a game.
 Window titles, commands and project names are not recorded. To exclude
@@ -79,6 +81,13 @@ preloading without a window is ignored. Minimizing keeps the session alive.
 If the window closes but the process remains, logging ends after 3 seconds.
 This version adds 100 games. Pulse reads their icons from local game files.
 Samples update about once a second. Charts cover 1, 5 or 15 minutes.
+Hover over a dot chart to see its local time and readings from the same
+second below all charts. The large numbers stay live. In the 5- and
+15-minute views, solid dots show the lowest FPS in each interval and
+faint dots extend to its peak. Other charts show the interval maximum.
+The game's TXT summary includes the lowest one-second FPS reading, its
+time, CPU and GPU load and temperatures, and graphics memory use at that
+moment. Menus and loading screens may contribute to this minimum.
 1% low averages the individual frame rates of the slowest 1% of frames in
 the last 10 seconds, with at least 100 frames. FPS tracks Present events
 for the first game and may differ from displayed FPS. Add other games to

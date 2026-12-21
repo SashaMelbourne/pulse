@@ -117,40 +117,6 @@ namespace Pulse {
    string unit=Lang.T(" ГиБ");
    return new[]{F(s.WorkRam,1)+unit,F(s.WorkPeak,1)+unit,F(s.WorkCpu,1)+" %",F(s.WorkPeakCpu,1)+" %"};
   }
-  void Graph(int idx,double x,double y,Brush b,double cap,int rows=8){
-   const int cols=60,step=6;
-   int[] heights=new int[cols];double sec=Range[Period];
-   var current=History.Now;
-   for(int i=History.Items.Count-1;i>=0;i--){
-    var a=History.Items[i];double elapsed=(current.At-a.At).TotalSeconds;
-    int col=cols-1-(int)Math.Floor(elapsed/(sec/cols)+.1);
-    if(col<0)break;if(col>=cols)continue;
-    double v;
-    if((idx==1||idx==4)&&a.AdapterId!=current.AdapterId)break;
-    if(idx!=2)v=History.Value(a,idx);
-    else if(current.WorkPid!=0){
-     if(a.WorkPid!=current.WorkPid)continue;
-     v=a.WorkRam;
-    }else{
-     if(a.WorkPid!=0||a.FpsPid!=current.FpsPid)continue;
-     v=a.Fps;
-    }
-    if(double.IsNaN(v)||!(cap>0))continue;
-    int n=(int)Math.Min(rows,Math.Max(1,Math.Round(rows*v/cap)));
-    heights[col]=Math.Max(heights[col],n);
-   }
-   dc.PushTransform(new TranslateTransform(x,y));
-   Box(0,0,cols*step,rows*step,Pattern(grid,step,1.65));
-   var path=new StreamGeometry();
-   using(var c=path.Open()){
-    for(int col=0;col<cols;col++){
-     if(heights[col]==0)continue;
-     int l=col*step,r=l+step,bottom=rows*step,hi=bottom-heights[col]*step;
-     c.BeginFigure(new Point(l,hi),true,true);c.LineTo(new Point(r,hi),true,false);c.LineTo(new Point(r,bottom),true,false);c.LineTo(new Point(l,bottom),true,false);
-    }
-   }
-   path.Freeze();dc.DrawGeometry(Pattern(b,step,1.96),null,path);dc.Pop();
-  }
   void Gauge(double x,double y,double pct,Brush c){
    int value=double.IsNaN(pct)?-1:(int)Math.Round(59*pct/100);
    for(int a=0;a<60;a++){
@@ -174,10 +140,7 @@ namespace Pulse {
     sub[i]=extra<0?GameName:GameName.Substring(0,extra);
     v=s.WorkRam;peak=s.WorkPeak;
     if(peak>0)cap=Math.Max(1,Math.Ceiling(peak*1.1));
-   }else if(i==2){v=s.Fps;cap=160;peak=double.NaN;unit[i]="";
-    for(int k=History.Items.Count-1;k>=0;k--){var a=History.Items[k];if((s.At-a.At).TotalSeconds>Range[Period])break;
-     if(a.FpsPid==s.FpsPid&&!double.IsNaN(a.Fps)&&(double.IsNaN(peak)||peak<a.Fps))peak=a.Fps;}
-    if(peak>cap+3)cap=Math.Ceiling(peak/60)*60;
+   }else if(i==2){v=s.Fps;cap=timeline.FpsCap;unit[i]="";
    }
    double pitch=Math.Min(mem||work?12.4:13.65,Math.Max(9.6,(rowH-169)/7.0));
    string value=double.IsNaN(v)?"--":F(v,mem||(work&&v<99.95)?1:0);
@@ -209,7 +172,7 @@ namespace Pulse {
      case 0:r1=F(s.CpuPower)+Lang.T(" Вт");r2=F(s.CpuMHz/1000,2)+Lang.T(" ГГц");break;
      case 1:r1=F(s.GpuPower)+Lang.T(" Вт");r2=F(s.GpuMHz/1000,2)+Lang.T(" ГГц");break;
      case 2:
-      if(work){r1=F(s.Ram,s.Ram<999.95?1:0)+Lang.T(" ГиБ");r2=Lang.T("вся система");}
+      if(work){r1="CPU  "+F(s.WorkCpu)+" %";r2=Lang.T("ОЗУ ПК  ")+F(s.RamPct)+" %";}
       else {r1=F(s.Low)+" FPS";r2=Lang.T("1% low · 10 с");}
       break;
      case 5:r1=F(v/cap*100)+" %";r2=Lang.T("из ")+F(cap)+Lang.T(" ГиБ");break;
@@ -223,12 +186,13 @@ namespace Pulse {
    double gy=y+rowH-86;
    int rows=Vertical?Math.Max(7,Math.Min(18,(int)((rowH-215)/6))):8;
    if(mem)Gauge(x+1,gy-(rows-8)*3,v/cap*100,c);else Graph(i,x,gy-(rows-8)*6,c,cap,rows);
+   if(!mem&&inspected!=null){ChartCaption(i,x,gy+65);return;}
    double suffix=Txt(mem?Lang.T("Пик  ")+F(peak,1)+Lang.T(" ГиБ"):Range[Period]/60+Lang.T(" мин"),x+360,gy+65,17.5,muted,Font,2);
    Txt(i==2&&!work?Lang.T("Кадр  ")+F(s.Ms,1)+Lang.T(" мс"):i==0&&double.IsNaN(v)?Lang.T(s.CpuState):mem?Lang.T("Свободно  ")+F(cap-v,1)+Lang.T(" ГиБ"):Lang.T("Пик  ")+F(peak,work?1:0)+" "+unit[i],x+1,gy+65,17.5,muted,Font,0,344-suffix);
   }
   protected override void OnRender(DrawingContext d){
    if(ActualWidth<2||ActualHeight<2||Live==null)return;
-   dc=d;targets.Clear(); Colors();
+   dc=d;targets.Clear(); Colors();BeginCharts();
    if(Compact){DrawCompact();dc=null;return;}
    if(Vertical){DrawPortrait();dc=null;return;}
    W=1440;
@@ -258,14 +222,19 @@ namespace Pulse {
   }
   Target Hit(Point p){return targets.FindLast(t=>t.Box.Contains(new Point((p.X-left)/scale,(p.Y-top)/scale)));}
   public void ClearHover(){
-   ToolTip=null;hover="";Cursor=Cursors.Arrow;
+   ToolTip=null;hover="";Cursor=Cursors.Arrow;ClearInspection();
   }
   protected override void OnMouseMove(MouseEventArgs e){
    if(down=="palette"&&!MenuOpen&&IsMouseCaptured){TrackTurn(e.GetPosition(this));return;}
-   var t=Hit(e.GetPosition(this));string id=t==null?"":t.Id;
-   string hint=t==null?null:t.Hint;
+   var pos=e.GetPosition(this);
+   bool changed=Inspect(pos);
+   var t=Hit(pos);string id=t==null?"":t.Id;
+   string hint=t==null||focusChart>=0?null:t.Hint;
    if((ToolTip as string)!=hint)ToolTip=hint;
-   if(hover!=id){hover=id;Cursor=id==""||id=="dismiss"||id=="popup"?Cursors.Arrow:Cursors.Hand;InvalidateVisual();}
+   if(hover!=id||changed){
+    hover=id;Cursor=focusChart>=0?Cursors.Cross:id==""||id=="dismiss"||id=="popup"?Cursors.Arrow:Cursors.Hand;
+    InvalidateVisual();
+   }
   }
   protected override void OnMouseLeave(MouseEventArgs e){ClearHover();InvalidateVisual();}
   protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e){

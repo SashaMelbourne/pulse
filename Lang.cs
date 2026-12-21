@@ -39,7 +39,8 @@ internal static class Lang {
   {"ОЗУ",new[]{"RAM","内存"}},
   {"ОЗУ процесса",new[]{"Process RAM","进程内存"}},
   {"Процесс",new[]{"Process","进程"}},
-  {"вся система",new[]{"total in use","系统已用"}},
+  {"ОЗУ ПК  ",new[]{"System RAM  ","系统内存  "}},
+  {"Мин.  ",new[]{"Min  ","最低  "}},
   {"Пик ОЗУ",new[]{"Peak RAM","内存峰值"}},
   {"ОЗУ и загрузка CPU этого процесса  ·  I",new[]{"RAM and CPU usage for this process  ·  I","查看该进程的内存和 CPU 占用  ·  I"}},
   {"Ядро CPU",new[]{"Hottest core","最高核心温度"}},
@@ -262,5 +263,7 @@ internal static class Lang {
   {"Служба удалена.",new[]{"Service removed.","服务已移除。"}},
   {"Датчики готовы. Откройте «Пульс».",new[]{"Sensors are ready. Open Pulse.","传感器已就绪，请打开 Pulse。"}},
   {"Не удалось настроить службу.\n",new[]{"Could not configure the service.\n","无法配置服务。\n"}},
+  {"Минимум по секундным замерам",new[]{"Lowest one-second sample","最低单秒帧率"}},
+  {"В замеры могут попасть меню и загрузочные экраны.",new[]{"Samples may include menus and loading screens.","采样可能包括菜单和加载画面。"}},
  };
 }
