@@ -1,4 +1,4 @@
-Pulse 1.6.1  ·  Sasha Kovalev
+Pulse 1.6.2  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -27,7 +27,7 @@ If the check fails, retry later or open Releases.
 
 Before 1.6.0, close Pulse and run the new installer once. For portable
 copies, extract the new archive over the existing folder. Keep pulse.ini,
-games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.1.
+games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.2.
 
 DIAGNOSTICS AND GPU SELECTION
 Click the Graphics card tile or press F1 or G. Diagnostics shows the
@@ -71,6 +71,8 @@ Window titles, commands and project names are not recorded. To exclude
 a process, add blender.exe= (or another filename) to games.txt and restart.
 
 RECORDING
+The timer appears with REC and starts at the first successful log entry.
+When Pulse is idle, a dot-matrix cat walks across the header.
 While Pulse is running, detected games get a local CSV log and TXT summary.
 Call of Duty recording starts when the game has a window. Background shader
 preloading without a window is ignored. Minimizing keeps the session alive.

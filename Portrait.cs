@@ -32,12 +32,14 @@ namespace Pulse {
   }
   void PortraitFooter(){
    double cy=H-220;
-   Box(41,cy-23,194,48,B(Night?"505154":"F7F7F5"),13);
-   Box(41,cy-24,194,48,B(Night?"070809":"161715"),13);
-   Txt("\ue916",68,cy,20,B("F4F4F1"),Icons,1);
-   DrawTimer(GameName!=""?GameSince:History.Started,154+TimerWidth/2,cy,B("F7F7F5"));
-   Register("logs",41,cy-25,194,50,Lang.T("Время наблюдения  ·  Открыть логи"));
-   Vent(255,cy,78,5);
+   if(Recording){
+    Box(41,cy-23,194,48,B(Night?"505154":"F7F7F5"),13);
+    Box(41,cy-24,194,48,B(Night?"070809":"161715"),13);
+    Txt("\ue916",68,cy,20,B("F4F4F1"),Icons,1);
+    DrawTimer(154+TimerWidth/2,cy,B("F7F7F5"));
+    Register("logs",41,cy-25,194,50,Lang.T("Время записи  ·  Открыть логи"));
+    Vent(255,cy,78,5);
+   }else Vent(40,cy,105,5);
    Keys(W/2,H-125,(W-84)/712);
    Nameplate(43,H-34,false);
    WindowButtons(W-293,H-34,77);
@@ -61,7 +63,6 @@ namespace Pulse {
     if(g!=0){Rule(64,y-0.13*step,792,grid);y+=.45*step;}
     Txt(heads[g],64,y,31,ink,Light);
     if(g==0)Txt(s.WorkPid!=0?"PID "+s.WorkPid:s.Frames>0?s.SlowFrames+Lang.T(" из ")+s.Frames:"—",856,y+2,21,muted,Font,2);
-    if(g==1)DrawTimer(History.Started,856,y+2,muted);
     y+=step*.84;
     for(int j=0;j<names[g].Length;j++){
      Txt(names[g][j],65,y,21.5,muted);

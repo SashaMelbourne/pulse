@@ -354,7 +354,7 @@ PioneerGame=ARC Raiders";
   public static readonly string Folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Logs");
   readonly GameScan scan=new GameScan();
   sealed class Session {
-   public Game Game;public DateTime Started,RetryAt;
+   public Game Game;public DateTime RetryAt;
    public GameLog Log;
   }
   readonly Dictionary<uint,Session> sessions=new Dictionary<uint,Session>();
@@ -370,7 +370,7 @@ PioneerGame=ARC Raiders";
   public void SampleGames(Sample s,EventLogFeed events){
    List<Game> list;
    try{list=scan.Read();}catch{list=null;}
-   if(list==null){PrimaryRecording=false;Error=Lang.T("Нет списка игр");return;}
+   if(list==null){Since=DateTime.MinValue;PrimaryRecording=false;Error=Lang.T("Нет списка игр");return;}
    Record(s,events,list);
   }
   bool Finish(Session session,DateTime closedAt){
@@ -414,8 +414,7 @@ PioneerGame=ARC Raiders";
    return candidate.Game.Id==FirstId;
   }
   internal void Record(Sample s,EventLogFeed events,List<Game> list){
-   // FPS targeting and the timer follow live processes, including when a
-   // particular game's files are unavailable. Publish them before any I/O.
+   // FPS targeting follows detected processes even if a log cannot be opened.
    var found=new HashSet<uint>();
    Session first=null;
    List<Session> replaced=null;
@@ -427,12 +426,11 @@ PioneerGame=ARC Raiders";
       if(replaced==null)replaced=new List<Session>();
       replaced.Add(session);
      }
-     session=new Session{Game=game,Started=s.At};sessions[game.Id]=session;
+     session=new Session{Game=game};sessions[game.Id]=session;
     }
     if(session.Game.Work!=null)session.Game.Work.Poll(game.Id);
     if(Prefer(session,first))first=session;
    }
-   Since=first==null?DateTime.MinValue:first.Started;
    FirstFile=first==null?"":first.Game.File;
    FirstId=first==null?0:first.Game.Id;
    WorkMeter work=first==null?null:first.Game.Work;
@@ -458,6 +456,8 @@ PioneerGame=ARC Raiders";
      if(session.Log.Pending!=null)summaryError=true;
     }
    }
+   // Count from the first sample in this CSV, including after a write retry.
+   Since=primaryOk?first.Log.Data.Started:DateTime.MinValue;
    PrimaryRecording=primaryOk;
    Error=csvError?(primaryOk?Lang.T("Сбой записи другого лога"):Lang.T("Ошибка CSV")):summaryError||pending.Count>0?Lang.T("Сводка отложена"):"";
   }

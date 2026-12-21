@@ -57,14 +57,16 @@ class VerifyRecording {
   File.WriteAllText(blocked,"test");
   using(var rec=new Recorder(blocked)){
    games.Add(a);rec.Record(S(0),events,games);
-   Check(rec.FirstId==1&&rec.Since==zero&&rec.Error=="Ошибка CSV"&&!rec.PrimaryRecording,"recording failed but active PID kept");
+   Check(rec.FirstId==1&&rec.Since==DateTime.MinValue&&rec.Error=="Ошибка CSV"&&!rec.PrimaryRecording,"recording failed but active PID kept without timer");
    File.Delete(blocked);
    games.Insert(0,b);rec.Record(S(1),events,games);
-   Check(rec.FirstId==2&&rec.PrimaryRecording&&rec.Error!=""&&Directory.GetFiles(blocked,"*.csv").Length==1,"second can record while first retries");
+   Check(rec.FirstId==2&&rec.PrimaryRecording&&rec.Since==zero.AddSeconds(1)&&rec.Error!=""&&Directory.GetFiles(blocked,"*.csv").Length==1,"second can record while first retries");
    rec.Record(S(10),events,games);
    Check(rec.Error==""&&Directory.GetFiles(blocked,"*.csv").Length==2,"per-PID retry");
    games.RemoveAt(0);rec.Record(S(11),events,games);
-   Check(rec.FirstId==1&&rec.Since==zero,"timer preserved across retry");
+   Check(rec.PrimaryRecording&&rec.FirstId==1&&rec.Since==zero.AddSeconds(10),"timer starts with first successful write");
+   rec.Record(S(15),events,games);
+   Check(rec.FirstId==1&&rec.Since==zero.AddSeconds(10),"timer stable after retry");
   }
   Console.WriteLine("PASS locked TXT at sample 61, two concurrent CSVs, active PID/timer, isolated retry");
  }

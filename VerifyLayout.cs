@@ -141,23 +141,81 @@ namespace Pulse{
   }
  }
  internal sealed partial class PanelView {
+  byte[] TimerPixels(int w,int h){
+   InvalidateVisual();UpdateLayout();
+   var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+   bmp.Render(this);
+   var buf=new byte[w*h*4];bmp.CopyPixels(buf,w*4,0);
+   return buf;
+  }
+  void TestIdle(int w,int h){
+   GameName="";GameSince=DateTime.MinValue;
+   foreach(bool details in new[]{false,true}){
+    Details=details;
+    History.Started=DateTime.UtcNow.AddSeconds(-120);
+    var idle=TimerPixels(w,h);
+    if(Recording||!catVisible||targets.Any(t=>t.Id=="logs"))throw new Exception("idle header");
+    History.Started=DateTime.UtcNow.AddHours(-8);
+    if(!idle.SequenceEqual(TimerPixels(w,h)))throw new Exception("idle observation clock still visible");
+    GameName="Blender";GameSince=DateTime.UtcNow.AddMinutes(-20);
+    TimerPixels(w,h);
+    if(!Recording||catVisible||catTimer.IsEnabled||!cat.ContentBounds.IsEmpty||!targets.Any(t=>t.Id=="logs"))throw new Exception("recording header");
+    LogError="Ошибка CSV";
+    var failed=TimerPixels(w,h);
+    GameSince=DateTime.UtcNow.AddHours(-4);
+    if(Recording||catVisible||!failed.SequenceEqual(TimerPixels(w,h)))throw new Exception("unexpected content on write failure");
+    LogError=GameName="";GameSince=DateTime.MinValue;
+    if(!idle.SequenceEqual(TimerPixels(w,h)))throw new Exception("recording controls persisted after exit");
+   }
+   Details=false;
+  }
+  void TestCat(){
+   int savedLanguage=Lang.Index;
+   for(int theme=0;theme<4;theme++){
+    Palette=theme;Lang.Index=theme%3;
+    InvalidateVisual();UpdateLayout();
+    if(!catVisible||catInk!=ink||catTimer.IsEnabled)throw new Exception("cat theme or detached timer");
+    int start=catStep,turn=catTurn,dir=catDirection;
+    bool walkingLeft=false,walkingRight=false,resting=false;
+    for(int frame=0;frame<2*(catLimit+restPose.Length);frame++){
+     var bounds=cat.Transform.TransformBounds(cat.ContentBounds);
+     bounds.Offset(cat.Offset);
+     if(bounds.IsEmpty||bounds.X<0||bounds.Right>ActualWidth||bounds.Y<0||bounds.Bottom>catFloor+.01)
+      throw new Exception("cat outside header");
+     var logical=new Rect((bounds.Left-left)/scale,(bounds.Top-top)/scale,bounds.Width/scale,bounds.Height/scale);
+     if(targets.Any(t=>t.Id=="status"&&logical.IntersectsWith(t.Box)))throw new Exception("cat over status");
+     int last=catStep;
+     StepCat();
+     walkingLeft|=catStep<last;walkingRight|=catStep>last;resting|=catTurn==4;
+     if(Math.Abs(catStep-last)>1||catStep<0||catStep>catLimit)throw new Exception("cat jumped");
+    }
+    if(!walkingLeft||!walkingRight||!resting||catStep!=start||catTurn!=turn||catDirection!=dir)
+     throw new Exception("cat did not complete a round trip");
+   }
+   Lang.Index=savedLanguage;
+   MenuOpen=true;InvalidateVisual();UpdateLayout();
+   if(catVisible||catTimer.IsEnabled)throw new Exception("cat obscured menu");
+   MenuOpen=false;InvalidateVisual();UpdateLayout();
+   if(!catVisible)throw new Exception("cat missing after menu");
+  }
   internal static void TestTimers(){
    using(var feed=new Feed()){
     int count=0;
-    for(int view=0;view<4;view++){
+    for(int view=0;view<5;view++){
      var p=new PanelView{Live=feed,Vertical=(view&1)!=0,Compact=view>1,GameName="Fortnite",Palette=3};
-     int w=new[]{1228,633,788,260}[view],h=new[]{768,1032,420,1032}[view];
+     if(view==4)p.Vertical=true;
+     int w=new[]{1228,633,788,260,460}[view],h=new[]{768,1032,420,1032,672}[view];
      p.Measure(new Size(w,h));p.Arrange(new Rect(0,0,w,h));
+     p.TestIdle(w,h);
+     p.TestCat();
+     p.GameName="Fortnite";
      byte[] reference=null;
      foreach(int time in new[]{599,600,3599,3600,3661,319999,360000}){
       p.GameSince=DateTime.UtcNow.AddSeconds(-time-.2);
-      p.InvalidateVisual();p.UpdateLayout();
-      var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
-      bmp.Render(p);
-      var buf=new byte[w*h*4];bmp.CopyPixels(buf,w*4,0);
+      var buf=p.TimerPixels(w,h);
       if(reference==null){reference=buf;continue;}
-      double r=view==1?154+TimerWidth/2:p.W-(view==3?37:72);
-      double cy=view==1?p.H-220:view==3?39:63;
+      double r=view==1?154+TimerWidth/2:p.W-(view==3?37:view==4?64:72);
+      double cy=view==1?p.H-220:view==3?39:view==4?62:63;
       int changes=0;
       for(int k=0;k<buf.Length;k+=4){
        if(reference[k]==buf[k]&&reference[k+1]==buf[k+1]&&reference[k+2]==buf[k+2])continue;
@@ -169,11 +227,12 @@ namespace Pulse{
       count++;
      }
     }
+    Console.WriteLine("PASS 20 cat round trips, four themes, all layouts, sit, turn, menu, recording and error handling");
     GlyphTypeface glyph;
     if(!TimerFont.TryGetGlyphTypeface(out glyph))throw new Exception("timer font not found");
     double width=glyph.AdvanceWidths[glyph.CharacterToGlyphMap['0']];
     foreach(char digit in "123456789:")if(Math.Abs(glyph.AdvanceWidths[glyph.CharacterToGlyphMap[digit]]-width)>.0001)throw new Exception("non-tabular clock");
-    Console.WriteLine("PASS {0} timer comparisons across 4 views, tabular advances, no adjacent pixel changes",count);
+    Console.WriteLine("PASS {0} timer comparisons in 4 views including short sidebar, no idle/error clock, no adjacent pixel changes",count);
    }
   }
 
@@ -182,7 +241,7 @@ namespace Pulse{
     MenuOpen=menu;InvalidateVisual();UpdateLayout();
     var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
     bmp.Render(this);
-    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github","diagnostics","updates"}:Compact?new[]{"status","logs","diagnostics"}:new[]{"diagnostics","layout","period","palette","menu","min","close","full"}){
+    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github","diagnostics","updates"}:Compact?new[]{"status","diagnostics"}:new[]{"diagnostics","layout","period","palette","menu","min","close","full"}){
      var t=targets.First(i=>i.Id==(menu?"item:":"")+key);
      var p=new Point(left+scale*(t.Box.X+t.Box.Width/2),top+scale*(t.Box.Y+t.Box.Height/2));
      if(Hit(p)!=t||p.X<0||p.X>ActualWidth||p.Y<0||p.Y>ActualHeight)throw new Exception("target "+key+" @ "+p);

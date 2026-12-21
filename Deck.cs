@@ -272,7 +272,6 @@ namespace Pulse {
    Stat(74,start+step*2,Lang.T("Снижений частоты GPU из-за нагрева"),s.Thermal.HasValue?History.Trips.ToString():"—");
    Stat(74,start+step*3,Lang.T("Ошибки и предупреждения оборудования"),Live.Events.Available?Live.Events.Whea.ToString():"—");
    Stat(74,start+step*4,Lang.T("Сбросы видеодрайвера"),Live.Events.Available?Live.Events.Display.ToString():"—");
-   Txt(Lang.T("Наблюдение"),74,start+step*5,20,muted);DrawTimer(History.Started,629,start+step*5,ink);
    Stat(754,start,Lang.T("Нагрев CPU"),Lang.T("90 °C  /  5 с"));
    Stat(754,start+step,Lang.T("Сильный нагрев CPU"),Lang.T("97 °C  /  3 с"));
    Stat(754,start+step*2,Lang.T("Предел CPU"),Lang.T("100 °C  /  сразу"));

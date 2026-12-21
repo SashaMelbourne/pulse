@@ -20,7 +20,7 @@ using Rectangle=System.Drawing.Rectangle;
 [assembly:AssemblyDescription("https://github.com/SashaMelbourne/pulse")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Pulse")]
-[assembly:AssemblyVersion("1.6.1.0")]
+[assembly:AssemblyVersion("1.6.2.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Pulse {
  internal sealed partial class MainWindow:Window {
@@ -100,7 +100,7 @@ namespace Pulse {
      feed.Cpu.Begin();
     }));
    };
-   StateChanged+=delegate{if(WindowState!=WindowState.Minimized){QueueRefit();panel.InvalidateVisual();}};
+   StateChanged+=delegate{panel.SyncCatTimer();if(WindowState!=WindowState.Minimized){QueueRefit();panel.InvalidateVisual();}};
    Closed+=delegate{closing=true;timer.Stop();StopUpdateChecks();SystemEvents.DisplaySettingsChanged-=ScreenChange;feed.Dispose();};
    PreviewKeyDown+=KeyDownHandler;
    PreviewMouseMove+=delegate(object sender,MouseEventArgs e){
@@ -131,8 +131,9 @@ namespace Pulse {
    bool stale=s!=null&&(DateTime.UtcNow-s.At).TotalSeconds>4;
    if(s!=null&&(last!=s||panel.Stale!=stale)){
     if(last!=s){panel.History.Add(s);last=s;}
-    panel.GameName=feed.Games.Name;panel.GameSince=feed.Games.Since;
     bool recording=feed.Games.PrimaryRecording;
+    panel.GameName=feed.Games.Name;
+    panel.GameSince=recording?feed.Games.Since:DateTime.MinValue;
     string issue=feed.Games.Error;
     if(recording&&issue!=""&&issue!=panel.LogNotice)Notify(issue);
     panel.LogNotice=recording?issue:"";

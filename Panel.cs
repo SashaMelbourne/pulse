@@ -37,6 +37,7 @@ namespace Pulse {
   List<Target> targets=new List<Target>();
   string hover="",down="";
   public PanelView(){
+   InitCat();
    Focusable=true; SnapsToDevicePixels=false;
    TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
    ToolTipService.SetInitialShowDelay(this,420);
@@ -77,6 +78,7 @@ namespace Pulse {
    new[]{14,17,17,17,17,17,14},new[]{4,12,4,4,4,4,14},new[]{14,17,1,2,4,8,31},new[]{30,1,1,14,1,1,30},
    new[]{2,6,10,18,31,2,2},new[]{31,16,16,30,1,1,30},new[]{14,16,16,30,17,17,14},new[]{31,1,2,4,8,8,8},
    new[]{14,17,17,14,17,17,14},new[]{14,17,17,15,1,1,14},new[]{0,0,0,31,0,0,0},new[]{0,0,0,0,0,0,1}};
+  const double DotRadius=.397;
   static readonly Dictionary<int,Geometry> fontDots=new Dictionary<int,Geometry>();
   double Matrix(string value,double x,double y,double pitch,Brush c){
    foreach(char ch in value){
@@ -85,7 +87,7 @@ namespace Pulse {
     if(!fontDots.TryGetValue(n,out g)){
      GeometryGroup group=new GeometryGroup();
      for(int row=0;row<7;row++)for(int col=0;col<5;col++)
-      if((digits[n][row]&(16>>col))!=0)group.Children.Add(new EllipseGeometry(new Point((n==11?0:col)+0.5,row+0.5),0.397,0.397));
+      if((digits[n][row]&(16>>col))!=0)group.Children.Add(new EllipseGeometry(new Point((n==11?0:col)+0.5,row+0.5),DotRadius,DotRadius));
      group.Freeze();fontDots[n]=g=group;
     }
     dc.PushTransform(new MatrixTransform(pitch,0,0,pitch,x,y));dc.DrawGeometry(c,null,g);dc.Pop();
