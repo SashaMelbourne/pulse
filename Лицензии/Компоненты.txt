@@ -13,7 +13,8 @@ https://github.com/namazso/PawnIO.Modules/releases/tag/0.1.6
 Встроенный подписанный установщик PawnIO 2.2.0 (namazso.eu), без изменений
 https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0
 
-В Pulse.Sensor встроены DLL из указанного релиза LibreHardwareMonitor.
+В Pulse.Sensor и Pulse.exe встроены DLL из указанного релиза LibreHardwareMonitor.
+Они используются для датчиков Intel и AMD Ryzen, видеокарт AMD Radeon и Intel UHD/Arc.
 Тексты MPL 2.0 и LGPL находятся в MPL-2.0.txt и LibreHardwareMonitor-notices.txt.
 
 BlackSharp.Core 1.0.7, Florian K., MPL 2.0
@@ -28,8 +29,8 @@ System.Memory, System.Buffers, System.Runtime.CompilerServices.Unsafe, System.Nu
 Microsoft и участники .NET, MIT, см. Microsoft.NET.txt
 https://github.com/dotnet/runtime
 
-Встроенные знаки игр нужны для обозначения запущенной игры.
-Названия игр и логотипы принадлежат соответствующим правообладателям.
+Встроенные знаки обозначают запущенные игры и рабочие приложения.
+Названия приложений, игр и логотипы принадлежат соответствующим правообладателям.
 Некоторые знаки упрощены и перерисованы для небольшого монохромного экрана.
 В GameMarks.txt также использованы векторные контуры из следующих коллекций.
 
@@ -39,6 +40,10 @@ https://github.com/simple-icons/simple-icons
 https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Остальные иконки считываются из файлов установленных игр при их запуске.
+Intel, AMD, NVIDIA — Simple Icons 16.41.0.
+Товарные знаки принадлежат их владельцам.
+https://www.npmjs.com/package/simple-icons/v/16.41.0
+
+Остальные иконки считываются из файлов установленных игр и приложений при их запуске.
 NVIDIA NVML используется из установленного системного драйвера.
-Приложение использует системные шрифты Segoe UI и Segoe Fluent Icons.
+Приложение использует системные шрифты Segoe UI, Consolas и Segoe Fluent Icons.

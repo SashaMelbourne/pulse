@@ -11,7 +11,8 @@ using Microsoft.Win32;
 namespace Pulse {
  internal sealed class Game {
   public string Name,File; public uint Id;
-  public Game(uint id,string name,string file){Name=name;Id=id;File=file;}
+  public readonly WorkMeter Work;
+  public Game(uint id,string name,string file,bool work=false){Name=name;Id=id;File=file;if(work)Work=new WorkMeter();}
  }
  internal sealed class GameScan {
   [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
@@ -32,6 +33,7 @@ namespace Pulse {
   readonly Dictionary<string,string> known=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
   readonly HashSet<string> byWindows=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   readonly Dictionary<uint,string> previous=new Dictionary<uint,string>();
+  readonly HashSet<uint> workIds=new HashSet<uint>();
   readonly Dictionary<uint,string> titles=new Dictionary<uint,string>();
   static readonly Regex skip=new Regex(@"launcher|installer|modmanager|crash|helper|bootstrap|anticheat|easyanti|reporter|overlay|unins|updater|setup|redist|service|server|_be\.|_eac|eac_eos|eosoverlay|battleye|battle\.net|wallpaper|benchmark|webview|diagnostic|prereq|browser|unitycrash|cef|subprocess|bugreport|^start_|^steam|^epicgames|^inputs?ervice|editor|^vrmonitor|^vrcompositor|^vrwebhelper|streaming|^python|^cmd\.|^conhost\.|^rundll32\.|^pulse(\.|$)|^node\.|^powershell\.|^javaw?\.|^msedge|^error|^unrealcef|^splash",RegexOptions.IgnoreCase|RegexOptions.Compiled);
   static readonly Regex dirs=new Regex(@"\\(?:steamapps\\common|epic games|epic|gog games|xboxgames|riot games|ubisoft game launcher\\games|ea games|battle\.net\\games|games)\\([^\\]+)\\",RegexOptions.IgnoreCase|RegexOptions.Compiled);
@@ -146,6 +148,7 @@ PioneerGame=ARC Raiders";
     }
     return result;
    }
+   var app=Workloads.Match(file,path);if(app!=null)return app;
    if(skip.IsMatch(file))return "";
    if(file.EndsWith("-Win64-Shipping.exe",StringComparison.OrdinalIgnoreCase)||file.EndsWith("-WinGDK-Shipping.exe",StringComparison.OrdinalIgnoreCase))return file.Substring(0,file.LastIndexOf("-Win",StringComparison.OrdinalIgnoreCase));
    if(String.IsNullOrEmpty(path))return "";
@@ -167,13 +170,17 @@ PioneerGame=ARC Raiders";
      seen.Add(e.id);
      if(!previous.TryGetValue(e.id,out old)||old!=e.exe){
       previous[e.id]=e.exe;
-      if(!overrides.TryGetValue(e.exe,out title)&&(NeedsPath(e.exe)||!known.TryGetValue(e.exe,out title)))
+      workIds.Remove(e.id);
+      if(Workloads.Known(e.exe)){
+       title=Match(e.exe,Locate(e.id));
+       if(!String.IsNullOrEmpty(title))workIds.Add(e.id);
+      }else if(!overrides.TryGetValue(e.exe,out title)&&(NeedsPath(e.exe)||!known.TryGetValue(e.exe,out title)))
        title=skip.IsMatch(e.exe)?"":Match(e.exe,Locate(e.id));
       titles[e.id]=title;
      }
-     if(titles.TryGetValue(e.id,out title)&&!String.IsNullOrWhiteSpace(title))list.Add(new Game(e.id,title,e.exe));
+     if(titles.TryGetValue(e.id,out title)&&!String.IsNullOrWhiteSpace(title))list.Add(new Game(e.id,title,e.exe,workIds.Contains(e.id)));
     }while(Process32NextW(snap,ref e));
-    foreach(uint id in new List<uint>(previous.Keys))if(!seen.Contains(id)){previous.Remove(id);titles.Remove(id);}
+    foreach(uint id in new List<uint>(previous.Keys))if(!seen.Contains(id)){previous.Remove(id);titles.Remove(id);workIds.Remove(id);}
    } finally {CloseHandle(snap);}
    return list;
   }
@@ -193,7 +200,8 @@ PioneerGame=ARC Raiders";
  }
  internal sealed class GameLog : IDisposable {
   public readonly Game Game;
-  public readonly History Data=new History();
+  public readonly History Data=new History{Aggregate=true};
+  readonly List<string> adapters=new List<string>();
   public readonly string FileBase;
   readonly StreamWriter csv;
   readonly int w0,d0;
@@ -213,12 +221,15 @@ PioneerGame=ARC Raiders";
    if(name.Length>56)name=name.Substring(0,56);
    FileBase=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff_")+name+"_"+g.Id);
    csv=new StreamWriter(new FileStream(FileBase+".csv",FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite),new UTF8Encoding(true));
-   csv.WriteLine(Lang.T("Время;FPS;1% low (10 с);Кадр мс;CPU °C;Макс. ядро °C;CPU %;CPU Вт;CPU МГц;GPU °C;GPU %;GPU Вт;GPU МГц;Вентилятор GPU %;VRAM ГиБ;VRAM %;ОЗУ ГиБ;ОЗУ %;Троттлинг GPU;WHEA;Сбросы видеодрайвера;Состояние;Примечание;P1 FPS (10 с);1% по времени кадра FPS (10 с);Макс. кадр мс (10 с);Всего кадров (10 с);Худших кадров (10 с)",language));
+   if(g.Work!=null)csv.WriteLine(Workloads.Csv(language));
+   else csv.WriteLine(Lang.T("Время;FPS;1% low (10 с);Кадр мс;CPU °C;Макс. ядро °C;CPU %;CPU Вт;CPU МГц;GPU °C;GPU %;GPU Вт;GPU МГц;Вентилятор GPU %;VRAM ГиБ;VRAM %;ОЗУ ГиБ;ОЗУ %;Троттлинг GPU;WHEA;Сбросы видеодрайвера;Состояние;Примечание;P1 FPS (10 с);1% по времени кадра FPS (10 с);Макс. кадр мс (10 с);Всего кадров (10 с);Худших кадров (10 с)",language));
    w0=events.Whea;d0=events.Display;Data.Started=first.At;
   }
   public void Append(Sample s,EventLogFeed feed){
+   bool changed=count==0||Data.Now.AdapterId!=s.AdapterId;
+   if(changed&&!adapters.Contains(s.GpuName))adapters.Add(s.GpuName);
    Data.Add(s);count++;
-   bool fps=Game.Id==s.FpsPid&&!double.IsNaN(s.Fps);
+   bool fps=Game.Work==null&&Game.Id==s.FpsPid&&!double.IsNaN(s.Fps);
    if(fps){fpsSum+=s.Fps;fpsMax=Math.Max(fpsMax,s.Fps);fpsCount++;}
    if(!double.IsNaN(s.CpuTemp)){csum+=s.CpuTemp;hasCpu++;}
    if(!double.IsNaN(s.Gpu)){gsum+=s.Gpu;hasGpu++;}
@@ -226,14 +237,23 @@ PioneerGame=ARC Raiders";
    if(available)eventsKnown++;
    if(s.Thermal.HasValue)thermalKnown++;
    if(s.Thermal==true)thermalSamples++;
-   if(prevThermal&&s.Thermal.HasValue)thermalSec+=Math.Min(2,Math.Max(0,(s.At-last).TotalSeconds));
+   if(!changed&&prevThermal&&s.Thermal.HasValue)thermalSec+=Math.Min(2,Math.Max(0,(s.At-last).TotalSeconds));
    prevThermal=s.Thermal==true;last=s.At;
    whea=Math.Max(0,feed.Whea-w0);displays=Math.Max(0,feed.Display-d0);
    var a=Data.Alarm();
    if(a!=null){alerts++;notice=Lang.T(a.Title,language)+" — "+Lang.T(a.Detail,language);}
+   string comment=a!=null?Lang.T(a.Detail,language):whea+displays>0?feed.LastFor(language):"";
+   if(changed&&s.GpuName!="GPU")comment+=(comment==""?"":"  ·  ")+"GPU  "+s.GpuName+(s.Shared?"  ·  "+Lang.T("Общая память GPU",language):"");
    string status=a!=null?Lang.T(a.Title,language):whea+displays>0?Lang.T("События Windows",language):
-    !History.Complete(s,available)?Lang.T("Неполные данные",language):!Data.TemperaturesReady()?Lang.T("Сбор данных",language):Lang.T("В норме",language);
-   csv.WriteLine(String.Join(";",s.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff"),fps?Num(s.Fps):"",fps?Num(s.Low):"",fps?Num(s.Ms):"",Num(s.CpuTemp),Num(s.Hot),Num(s.CpuLoad),Num(s.CpuPower),Num(s.CpuMHz),Num(s.Gpu),Num(s.GpuLoad),Num(s.GpuPower),Num(s.GpuMHz),Num(s.Fan),Num(s.Vram),Num(s.VramPct),Num(s.Ram),Num(s.RamPct),s.Thermal.HasValue?(s.Thermal.Value?"1":"0"):"",available?whea.ToString():"",available?displays.ToString():"",Q(status),Q(a!=null?Lang.T(a.Detail,language):whea+displays>0?feed.LastFor(language):""),fps?Num(s.P1):"",fps?Num(s.LowByTime):"",fps?Num(s.Worst):"",fps?s.Frames.ToString():"",fps?s.SlowFrames.ToString():""));
+    !History.Complete(s,available)?Lang.T("Неполные данные",language):!Data.TemperaturesReady()?Lang.T("Сбор данных",language):Lang.T(s.TemperatureOnly?"Нагрев в норме":"В норме",language);
+   if(Game.Work!=null){
+    csv.WriteLine(String.Join(";",s.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff"),
+     Num(Game.Work.Ram),Num(Game.Work.Cpu),Num(s.Ram),Num(s.RamPct),
+     Num(s.CpuTemp),Num(s.Hot),Num(s.CpuLoad),Num(s.CpuPower),Num(s.CpuMHz),
+     Num(s.Gpu),Num(s.GpuLoad),Num(s.GpuPower),Num(s.GpuMHz),Num(s.Fan),Num(s.Vram),Num(s.VramPct),
+     s.Thermal.HasValue?(s.Thermal.Value?"1":"0"):"",available?whea.ToString():"",available?displays.ToString():"",
+     Q(status),Q(comment)));
+   }else csv.WriteLine(String.Join(";",s.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff"),fps?Num(s.Fps):"",fps?Num(s.Low):"",fps?Num(s.Ms):"",Num(s.CpuTemp),Num(s.Hot),Num(s.CpuLoad),Num(s.CpuPower),Num(s.CpuMHz),Num(s.Gpu),Num(s.GpuLoad),Num(s.GpuPower),Num(s.GpuMHz),Num(s.Fan),Num(s.Vram),Num(s.VramPct),Num(s.Ram),Num(s.RamPct),s.Thermal.HasValue?(s.Thermal.Value?"1":"0"):"",available?whea.ToString():"",available?displays.ToString():"",Q(status),Q(comment),fps?Num(s.P1):"",fps?Num(s.LowByTime):"",fps?Num(s.Worst):"",fps?s.Frames.ToString():"",fps?s.SlowFrames.ToString():""));
    if(count%5==1)csv.Flush();
    if(Pending==null?count%60==1:s.At>=Pending.RetryAt)Summarize(Lang.T("Запись продолжается",language));
   }
@@ -242,11 +262,18 @@ PioneerGame=ARC Raiders";
   void Summarize(string title){
    var t=new StringBuilder();
    t.AppendLine(Game.Name).AppendLine(title);
+   if(adapters.Count>0)t.AppendLine("GPU  "+String.Join("  /  ",adapters));
    t.AppendLine(Lang.T("Начало наблюдения  ",language)+Data.Started.ToLocalTime().ToString(language==0?"dd.MM.yyyy HH:mm:ss":"yyyy-MM-dd HH:mm:ss"));
    t.AppendLine(Lang.T("Последняя запись   ",language)+last.ToLocalTime().ToString(language==0?"dd.MM.yyyy HH:mm:ss":"yyyy-MM-dd HH:mm:ss"));
    t.AppendLine(Lang.T("Замеров  ",language)+count+Lang.T("     ·     с температурой CPU  ",language)+hasCpu+Lang.T("     ·     с температурой GPU  ",language)+hasGpu).AppendLine();
    t.AppendLine(Lang.T("CPU    пик  ",language)+Peak(0,"°C")+Lang.T("    средняя  ",language)+(hasCpu>0?Num(csum/hasCpu)+" °C":Lang.T("нет данных",language)));
-   t.AppendLine(fpsCount>0?Lang.T("FPS    среднее по замерам  ",language)+Num(fpsSum/fpsCount)+Lang.T("    пик  ",language)+Num(fpsMax)+Lang.T("    замеров  ",language)+fpsCount:Lang.T("FPS    нет данных",language));
+   if(Game.Work!=null){
+    string na=Lang.T("нет данных",language);
+    t.AppendLine((language==0?"Пик ОЗУ процесса":language==1?"Peak process RAM":"进程内存峰值")+"  "+
+     (double.IsNaN(Game.Work.Peak)?na:Num(Game.Work.Peak)+" "+Lang.T("ГиБ",language)));
+    t.AppendLine((language==0?"Пик CPU процесса":language==1?"Peak process CPU":"进程 CPU 峰值")+"  "+
+     (double.IsNaN(Game.Work.PeakCpu)?na:Num(Game.Work.PeakCpu)+" %"));
+   }else t.AppendLine(fpsCount>0?Lang.T("FPS    среднее по замерам  ",language)+Num(fpsSum/fpsCount)+Lang.T("    пик  ",language)+Num(fpsMax)+Lang.T("    замеров  ",language)+fpsCount:Lang.T("FPS    нет данных",language));
    t.AppendLine(Lang.T("GPU    пик  ",language)+Peak(1,"°C")+Lang.T("    средняя  ",language)+(hasGpu>0?Num(gsum/hasGpu)+" °C":Lang.T("нет данных",language)));
    t.AppendLine(Lang.T("ОЗУ    пик  ",language)+Peak(2,Lang.T("ГиБ",language))+Lang.T("     ·     VRAM    пик  ",language)+Peak(5,Lang.T("ГиБ",language)));
    t.AppendLine(Lang.T("Тепловой троттлинг GPU    ",language)+(thermalKnown==0?Lang.T("нет данных",language):
@@ -275,7 +302,7 @@ PioneerGame=ARC Raiders";
   internal Recorder(string dir){folder=dir;}
   public volatile string Name="",Error="";
   public volatile bool PrimaryRecording;
-  public volatile uint FirstId;
+  public volatile uint FirstId,FrameTarget;
   public volatile string FirstFile="";
   public DateTime Since;
   public void SampleGames(Sample s,EventLogFeed events){
@@ -312,6 +339,18 @@ PioneerGame=ARC Raiders";
    catch(ArgumentException){}catch(NotSupportedException){}
    Finish(session,s.At);session.RetryAt=s.At.AddSeconds(10);return false;
   }
+  // Prefer a running game. Among work apps keep the current process unless
+  // another is substantially busier. This avoids switching on every sample.
+  bool Prefer(Session candidate,Session current){
+   if(current==null)return true;
+   WorkMeter a=candidate.Game.Work,b=current.Game.Work;
+   if(a==null||b==null)return a==null&&b!=null;
+   double ac=double.IsNaN(a.Cpu)?0:a.Cpu,bc=double.IsNaN(b.Cpu)?0:b.Cpu;
+   if(Math.Abs(ac-bc)>=4)return ac>bc;
+   double am=double.IsNaN(a.Ram)?0:a.Ram,bm=double.IsNaN(b.Ram)?0:b.Ram;
+   if(Math.Abs(am-bm)>.5)return am>bm;
+   return candidate.Game.Id==FirstId;
+  }
   internal void Record(Sample s,EventLogFeed events,List<Game> list){
    // FPS targeting and the timer follow live processes, including when a
    // particular game's files are unavailable. Publish them before any I/O.
@@ -321,18 +360,24 @@ PioneerGame=ARC Raiders";
    foreach(var game in list){
     if(!found.Add(game.Id))continue;
     Session session;
-    if(!sessions.TryGetValue(game.Id,out session)||session.Game.File!=game.File){
+    if(!sessions.TryGetValue(game.Id,out session)||session.Game.File!=game.File||(session.Game.Work==null)!=(game.Work==null)){
      if(session!=null){
       if(replaced==null)replaced=new List<Session>();
       replaced.Add(session);
      }
      session=new Session{Game=game,Started=s.At};sessions[game.Id]=session;
     }
-    if(first==null)first=session;
+    if(session.Game.Work!=null)session.Game.Work.Poll(game.Id);
+    if(Prefer(session,first))first=session;
    }
    Since=first==null?DateTime.MinValue:first.Started;
    FirstFile=first==null?"":first.Game.File;
    FirstId=first==null?0:first.Game.Id;
+   WorkMeter work=first==null?null:first.Game.Work;
+   FrameTarget=work==null?FirstId:0;
+   s.WorkPid=work==null?0:FirstId;
+   s.WorkRam=work==null?double.NaN:work.Ram;s.WorkPeak=work==null?double.NaN:work.Peak;
+   s.WorkCpu=work==null?double.NaN:work.Cpu;s.WorkPeakCpu=work==null?double.NaN:work.PeakCpu;
    Name=first==null?"":first.Game.Name+(found.Count>1?"  +"+(found.Count-1):"");
    RetrySummaries(s.At);
    bool csvError=false,summaryError=false,primaryOk=false;
@@ -358,7 +403,7 @@ PioneerGame=ARC Raiders";
    foreach(var file in pending)file.TryWrite(DateTime.UtcNow);
    foreach(var session in sessions.Values)Finish(session,DateTime.UtcNow);
    sessions.Clear();pending.Clear();
-   Since=DateTime.MinValue;FirstId=0;PrimaryRecording=false;Name=FirstFile=Error="";
+   Since=DateTime.MinValue;FirstId=FrameTarget=0;PrimaryRecording=false;Name=FirstFile=Error="";
   }
  }
 }

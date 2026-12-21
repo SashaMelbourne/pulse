@@ -14,10 +14,58 @@ using Microsoft.Win32.SafeHandles;
 using LibreHardwareMonitor.Hardware;
 [assembly:AssemblyTitle("Pulse Sensor")]
 [assembly:AssemblyProduct("Pulse Sensors")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace Pulse {
+ // One set per poll. Labels here are those of LibreHardwareMonitor v0.9.6
+ // (Cpu/Amd17Cpu.cs, RyzenSMU.cs, Cpu/IntelCpu.cs and Cpu/GenericCpu.cs).
+ internal struct CpuReadings {
+  double temperature,hot,power,clock;
+  int temperaturePriority,powerPriority;
+  public double Temperature{get{return temperature>0?temperature:double.NaN;}}
+  public double Hot{get{return hot>0?hot:double.NaN;}}
+  public double Power{get{return power>0?power:double.NaN;}}
+  public double Clock{get{return clock>0?clock:double.NaN;}}
+
+  static bool Numbered(string name,string prefix,string suffix=""){
+   int end=name.Length-suffix.Length;
+   if(end<=prefix.Length||!name.StartsWith(prefix,StringComparison.Ordinal)||
+      !name.EndsWith(suffix,StringComparison.Ordinal))return false;
+   for(int i=prefix.Length;i<end;i++)if(name[i]<'0'||name[i]>'9')return false;
+   return true;
+  }
+  static bool Core(string name){
+   return name=="CPU Core"||Numbered(name,"Core #")||Numbered(name,"CPU Core #")||
+          Numbered(name,"P-Core #")||Numbered(name,"E-Core #");
+  }
+  static int TemperaturePriority(string name){
+   // Older Ryzen models report an offset in Tctl. LHM already corrects it for Tdie.
+   if(name=="CPU Package"||name=="Core (Tdie)")return 5;
+   if(name=="Core (Tctl/Tdie)")return 4;
+   if(name=="Package")return 3;
+   if(name=="Core (Tctl)")return 2;
+   // A chiplet can supply a fallback CPU temperature, never a per-core reading.
+   if(name=="CCDs Max (Tdie)"||Numbered(name,"CCD"," (Tdie)"))return 1;
+   return 0;
+  }
+  public void Add(SensorType type,string name,double value){
+   if(!(value>0)||String.IsNullOrEmpty(name))return;
+   if(type==SensorType.Temperature&&value<=125){
+    if(name=="Core Max"||Core(name)){hot=Math.Max(hot,value);return;}
+    int rank=TemperaturePriority(name);
+    if(rank>temperaturePriority){temperature=value;temperaturePriority=rank;}
+    else if(rank!=0&&rank==temperaturePriority)temperature=Math.Max(temperature,value);
+   }else if(type==SensorType.Power&&value<700){
+    int rank=name=="CPU Package"||name=="Package"?2:name=="CPU PPT"?1:0;
+    if(rank>powerPriority){power=value;powerPriority=rank;}
+   }else if(type==SensorType.Clock&&value>100&&value<9000&&Core(name)){
+    // Excludes Uncore, averages and time-integrated "(Effective)" clocks.
+    clock=Math.Max(clock,value);
+   }
+  }
+ }
+
  internal sealed class Sensor:ServiceBase {
   [DllImport("kernel32.dll")]static extern bool GetNamedPipeServerSessionId(SafePipeHandle h,out uint id);
   [DllImport("kernel32.dll")]static extern bool ProcessIdToSessionId(uint pid,out uint id);
@@ -99,18 +147,12 @@ namespace Pulse {
      var timer=System.Diagnostics.Stopwatch.StartNew();
      fps.Target(Target(pipe,session));
      cpu.Update();
-     double package=double.NaN,cores=double.NaN,power=double.NaN,mhz=double.NaN;
+     var readings=new CpuReadings();
      foreach(ISensor s in cpu.Sensors) {
-      if(!s.Value.HasValue)continue;
-      double v=s.Value.Value;
-      if(s.SensorType==SensorType.Temperature&&v>0&&v<=125){
-       if(s.Name=="CPU Package")package=v;
-       if(s.Name=="Core Max")cores=v;
-      }
-      if(s.SensorType==SensorType.Power&&s.Name=="CPU Package"&&v>0&&v<700)power=v;
-      if(s.SensorType==SensorType.Clock&&s.Name.IndexOf("Core",StringComparison.OrdinalIgnoreCase)>=0&&v>100&&v<9000&&(double.IsNaN(mhz)||v>mhz))mhz=v;
+      var value=s.Value;
+      if(value.HasValue)readings.Add(s.SensorType,s.Name,value.Value);
      }
-     w.WriteLine("S|"+F(package)+"|"+F(cores)+"|"+F(power)+"|"+F(mhz)+fps.Pack());
+     w.WriteLine("S|"+F(readings.Temperature)+"|"+F(readings.Hot)+"|"+F(readings.Power)+"|"+F(readings.Clock)+fps.Pack());
      Thread.Sleep((int)Math.Max(50,1000-timer.ElapsedMilliseconds));
     }
    }finally{pc.Close();}

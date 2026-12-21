@@ -15,7 +15,7 @@ namespace Pulse {
    Box(0,0,ActualWidth,ActualHeight,Fullscreen?B("101112"):shell);
    dc.PushTransform(new MatrixTransform(scale,0,0,scale,left,top));
    Chassis(290,Fullscreen?34:0);
-   Sample s=Stale?new Sample{CpuState=Lang.T("Пауза")}:History.Now;
+   Sample s=DisplaySample();
    PortraitBody(s);
    PortraitFooter();
    if(MenuOpen)Menu();
@@ -35,7 +35,7 @@ namespace Pulse {
    Box(41,cy-23,194,48,B(Night?"505154":"F7F7F5"),13);
    Box(41,cy-24,194,48,B(Night?"070809":"161715"),13);
    Txt("\ue916",68,cy,20,B("F4F4F1"),Icons,1);
-   Txt(Span(GameName!=""?GameSince:History.Started),154,cy,StripSize,B("F7F7F5"),StripFont,1);
+   DrawTimer(GameName!=""?GameSince:History.Started,154+TimerWidth/2,cy,B("F7F7F5"));
    Register("logs",41,cy-25,194,50,Lang.T("Время наблюдения  ·  Открыть логи"));
    Vent(255,cy,78,5);
    Keys(W/2,H-125,(W-84)/712);
@@ -54,11 +54,14 @@ namespace Pulse {
     new[]{F(s.Low,1)+" FPS",F(s.P1,1)+" FPS",F(s.LowByTime,1)+" FPS",F(s.Worst,1)+Lang.T(" мс")},
     new[]{F(s.Ram,1)+Lang.T(" из ")+F(s.RamTotal,1)+Lang.T(" ГиБ"),F(s.Hot)+" °C",s.Thermal.HasValue?History.Trips.ToString():"—",Live.Events.Available?Live.Events.Whea.ToString():"—",Live.Events.Available?Live.Events.Display.ToString():"—"},
     new[]{Lang.T("90 °C  /  5 с"),Lang.T("97 °C  /  3 с"),Lang.T("100 °C  /  сразу"),(s.GpuLimit-4)+Lang.T(" °C  /  5 с"),s.GpuLimit+Lang.T(" °C  /  3 с"),Lang.T("95 %  /  10 с")}};
+   if(s.WorkPid!=0){
+    heads[0]=Lang.T("Процесс");names[0]=WorkLabels();values[0]=WorkValues(s);
+   }
    for(int g=0;g<3;g++){
     if(g!=0){Rule(64,y-0.13*step,792,grid);y+=.45*step;}
     Txt(heads[g],64,y,31,ink,Light);
-    if(g==0)Txt(s.Frames>0?s.SlowFrames+Lang.T(" из ")+s.Frames:"—",856,y+2,21,muted,Font,2);
-    if(g==1)Label(Span(History.Started),856,y+2,muted,2);
+    if(g==0)Txt(s.WorkPid!=0?"PID "+s.WorkPid:s.Frames>0?s.SlowFrames+Lang.T(" из ")+s.Frames:"—",856,y+2,21,muted,Font,2);
+    if(g==1)DrawTimer(History.Started,856,y+2,muted);
     y+=step*.84;
     for(int j=0;j<names[g].Length;j++){
      Txt(names[g][j],65,y,21.5,muted);

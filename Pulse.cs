@@ -20,7 +20,7 @@ using Rectangle=System.Drawing.Rectangle;
 [assembly:AssemblyDescription("https://github.com/SashaMelbourne/pulse")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Pulse")]
-[assembly:AssemblyVersion("1.4.1.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Pulse {
  internal sealed partial class MainWindow:Window {
@@ -45,7 +45,7 @@ namespace Pulse {
 
   bool initialPlacement;
   void SavePrefs(){
-   try{File.WriteAllLines(settings,new[]{"language="+Lang.Index,"sensorsOffered="+(offered?1:0),"theme="+panel.Palette,"period="+panel.Period,"pin="+(panel.Pinned?1:0),
+   try{File.WriteAllLines(settings,new[]{"language="+Lang.Index,"gpu="+feed.Graphics.Selected,"gpuModel="+feed.Graphics.Model,"sensorsOffered="+(offered?1:0),"theme="+panel.Palette,"period="+panel.Period,"pin="+(panel.Pinned?1:0),
     "vertical="+(panel.Vertical?1:0),"compact="+(panel.Compact?1:0)});}catch{}
   }
   void Prefs(){
@@ -53,7 +53,9 @@ namespace Pulse {
     if(!File.Exists(settings))return;
     foreach(var item in File.ReadAllLines(settings)){
      string[] a=item.Split('=');int i;
-     if(a.Length==2&&int.TryParse(a[1],out i)&&i>=0&&i<(a[0]=="theme"?4:3)){
+     if(a.Length==2&&a[0]=="gpuModel")feed.Graphics.SavedModel=a[1];
+     if(a.Length==2&&int.TryParse(a[1],out i)&&i>=0&&i<(a[0]=="theme"?4:a[0]=="gpu"?128:3)){
+      if(a[0]=="gpu")feed.Graphics.Selected=i;
       if(a[0]=="sensorsOffered")offered=i==1;
       if(a[0]=="theme")panel.Palette=i;
       if(a[0]=="period")panel.Period=i;
@@ -143,6 +145,7 @@ namespace Pulse {
    if(moving){if(e.Key==Key.Escape)EndMove();e.Handled=true;return;}
    if(e.IsRepeat)return;
    switch(e.Key){
+    case Key.F1:case Key.G:Perform("diagnostics");break;
     case Key.F11:Perform("full");break;
     case Key.F8:Perform("save");break;
     case Key.V:Perform("layout");break;
@@ -168,6 +171,12 @@ namespace Pulse {
      case "context":case "menu":
       panel.MenuOrigin=id=="context"?(Point?)Mouse.GetPosition(panel):null;
       panel.MenuOpen=!panel.MenuOpen;panel.ToolTip=null;break;
+     case "diagnostics":
+      panel.InvalidateVisual();
+      Diagnostics.Show(this,panel.Palette==3||panel.Compact&&panel.Palette==0,feed.Latest,feed.Graphics.Names,feed.Graphics.Selected,delegate(int selected){
+       feed.Graphics.Selected=selected;SavePrefs();
+       var names=feed.Graphics.Names;if(selected<names.Length)Notify(names[selected]);
+      });break;
      case "github":Process.Start(new ProcessStartInfo(Lang.Project){UseShellExecute=true});break;
      case "lang0":case "lang1":case "lang2":
       Lang.Index=id[4]-'0';Title=Lang.T("Пульс");panel.MessageUntil=DateTime.MinValue;SavePrefs();break;
@@ -199,7 +208,7 @@ namespace Pulse {
    }catch{Notify(Lang.T("Действие недоступно"));}
    panel.InvalidateVisual();
   }
-  [STAThread]static void Main(string[] args){
+  internal static void RunUI(string[] args){
    // A dashboard refreshes once per second. Avoid loading the D3D rendering
    // back ends of both adapters on a mixed Intel/NVIDIA desktop.
    RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;

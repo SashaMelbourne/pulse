@@ -219,10 +219,13 @@ namespace Pulse {
    }
    Rule(24,h-57,w-48,B(dim?"565759":"B6B6B3"));
    var link=hover=="item:github"?fg:sub;
-   Txt("Pulse 1.4.1",28,h-29,17,sub,Font);
+   var check=hover=="item:diagnostics"?fg:sub;
+   Txt("\ue9d9",32,h-29,17,check,Icons,1);
+   Txt(Lang.T("Проверка")+"  F1",50,h-29,17,check,Font);
+   Register("item:diagnostics",x+8*factor,y+(h-53)*factor,158*factor,47*factor,Lang.T("Диагностика и выбор GPU  ·  F1"));
    Txt("Sasha Kovalev   ·   GitHub",w-54,h-29,18,link,Medium,2);
    Txt("\ue8a7",w-34,h-29,16,link,Icons,1);
-   Register("item:github",x+(w-310)*factor,y+(h-53)*factor,299*factor,47*factor,null);
+   Register("item:github",x+(w-273)*factor,y+(h-53)*factor,262*factor,47*factor,null);
    dc.Pop();
   }
   void Stat(double x,double y,string label,string value){
@@ -230,12 +233,23 @@ namespace Pulse {
   }
   partial void DrawDetails(Sample s){
    double start=255,step=(H-564)/5;
-   Txt(Lang.T("Кадры за 10 с"),74,138,21,ink,Medium);
-   Txt(s.Frames>0?s.SlowFrames+Lang.T(" из ")+s.Frames:"—",230,138,18,muted,Font,0,120);
-   Txt("1% low",362,138,19,muted);Txt(F(s.Low,1)+" FPS",439,138,20.5,ink,Medium,0,118);
-   Txt("P1",576,138,19,muted);Txt(F(s.P1,1)+" FPS",613,138,20.5,ink,Medium,0,118);
-   Txt(Lang.T("1% по времени кадра"),749,138,19,muted);Txt(F(s.LowByTime,1)+" FPS",952,138,20.5,ink,Medium,0,118);
-   Txt(Lang.T("Макс. кадр"),1091,138,19,muted);Txt(F(s.Worst,1)+Lang.T(" мс"),1367,138,20.5,ink,Medium,2,159);
+   if(s.WorkPid!=0){
+    Txt(Lang.T("Процесс"),74,138,21,ink,Medium);
+    Txt("PID "+s.WorkPid,184,138,18,muted,Font,0,152);
+    string[] labels=WorkLabels(),values=WorkValues(s);
+    for(int j=0;j<4;j++){
+     double x=361+255*j;
+     double used=Txt(values[j],x+241,138,20.5,ink,Medium,2);
+     Txt(labels[j],x,138,19,muted,Font,0,231-used);
+    }
+   }else{
+    Txt(Lang.T("Кадры за 10 с"),74,138,21,ink,Medium);
+    Txt(s.Frames>0?s.SlowFrames+Lang.T(" из ")+s.Frames:"—",230,138,18,muted,Font,0,120);
+    Txt("1% low",362,138,19,muted);Txt(F(s.Low,1)+" FPS",439,138,20.5,ink,Medium,0,118);
+    Txt("P1",576,138,19,muted);Txt(F(s.P1,1)+" FPS",613,138,20.5,ink,Medium,0,118);
+    Txt(Lang.T("1% по времени кадра"),749,138,19,muted);Txt(F(s.LowByTime,1)+" FPS",952,138,20.5,ink,Medium,0,118);
+    Txt(Lang.T("Макс. кадр"),1091,138,19,muted);Txt(F(s.Worst,1)+Lang.T(" мс"),1367,138,20.5,ink,Medium,2,159);
+   }
    Rule(74,171,1292,grid);
    Txt(Lang.T("Состояние системы"),74,207,32,ink,Light);
    Txt(Lang.T("Пороги предупреждений"),754,207,32,ink,Light);
@@ -244,7 +258,7 @@ namespace Pulse {
    Stat(74,start+step*2,Lang.T("Снижений частоты GPU из-за нагрева"),s.Thermal.HasValue?History.Trips.ToString():"—");
    Stat(74,start+step*3,Lang.T("Ошибки и предупреждения оборудования"),Live.Events.Available?Live.Events.Whea.ToString():"—");
    Stat(74,start+step*4,Lang.T("Сбросы видеодрайвера"),Live.Events.Available?Live.Events.Display.ToString():"—");
-   Stat(74,start+step*5,Lang.T("Наблюдение"),Span(History.Started));
+   Txt(Lang.T("Наблюдение"),74,start+step*5,20,muted);DrawTimer(History.Started,629,start+step*5,ink);
    Stat(754,start,Lang.T("Нагрев CPU"),Lang.T("90 °C  /  5 с"));
    Stat(754,start+step,Lang.T("Сильный нагрев CPU"),Lang.T("97 °C  /  3 с"));
    Stat(754,start+step*2,Lang.T("Предел CPU"),Lang.T("100 °C  /  сразу"));

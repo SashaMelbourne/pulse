@@ -133,18 +133,56 @@ namespace Pulse{
     Console.WriteLine("PASS "+probes+" in-flight positions across physical display boundaries, drop and F11");
    }
    Perform("compact");Perform("layout");
+   feed.Graphics.Selected=2;feed.Graphics.SavedModel="INTELUHD";SavePrefs();
    var win=new MainWindow();
+   if(win.feed.Graphics.Selected!=2||win.feed.Graphics.Model!="INTELUHD")throw new Exception("GPU preferences");
    if(!win.panel.Compact||!win.panel.Vertical||win.panel.Palette!=3)throw new Exception("prefs");
    win.Close();Close();Console.WriteLine("PASS persistence, hit testing, mode changes & shared history");
   }
  }
  internal sealed partial class PanelView {
+  internal static void TestTimers(){
+   using(var feed=new Feed()){
+    int count=0;
+    for(int view=0;view<4;view++){
+     var p=new PanelView{Live=feed,Vertical=(view&1)!=0,Compact=view>1,GameName="Fortnite",Palette=3};
+     int w=new[]{1228,633,788,260}[view],h=new[]{768,1032,420,1032}[view];
+     p.Measure(new Size(w,h));p.Arrange(new Rect(0,0,w,h));
+     byte[] reference=null;
+     foreach(int time in new[]{599,600,3599,3600,3661,319999,360000}){
+      p.GameSince=DateTime.UtcNow.AddSeconds(-time-.2);
+      p.InvalidateVisual();p.UpdateLayout();
+      var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+      bmp.Render(p);
+      var buf=new byte[w*h*4];bmp.CopyPixels(buf,w*4,0);
+      if(reference==null){reference=buf;continue;}
+      double r=view==1?154+TimerWidth/2:p.W-(view==3?37:72);
+      double cy=view==1?p.H-220:view==3?39:63;
+      int changes=0;
+      for(int k=0;k<buf.Length;k+=4){
+       if(reference[k]==buf[k]&&reference[k+1]==buf[k+1]&&reference[k+2]==buf[k+2])continue;
+       double x=(k/4%w-p.left)/p.scale,y=(k/4/w-p.top)/p.scale;
+       if(x<r-TimerWidth-4||x>r+4||Math.Abs(y-cy)>20)throw new Exception("timer moved adjacent content "+view+" "+time+" "+x+" "+y);
+       changes++;
+      }
+      if(changes<5)throw new Exception("timer frozen "+view);
+      count++;
+     }
+    }
+    GlyphTypeface glyph;
+    if(!TimerFont.TryGetGlyphTypeface(out glyph))throw new Exception("timer font not found");
+    double width=glyph.AdvanceWidths[glyph.CharacterToGlyphMap['0']];
+    foreach(char digit in "123456789:")if(Math.Abs(glyph.AdvanceWidths[glyph.CharacterToGlyphMap[digit]]-width)>.0001)throw new Exception("non-tabular clock");
+    Console.WriteLine("PASS {0} timer comparisons across 4 views, tabular advances, no adjacent pixel changes",count);
+   }
+  }
+
   internal void TestMenu(){
    foreach(var menu in new[]{true,false}){
     MenuOpen=menu;InvalidateVisual();UpdateLayout();
     var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
     bmp.Render(this);
-    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github"}:Compact?new[]{"status","logs"}:new[]{"layout","period","palette","menu","min","close","full"}){
+    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github","diagnostics"}:Compact?new[]{"status","logs","diagnostics"}:new[]{"diagnostics","layout","period","palette","menu","min","close","full"}){
      var t=targets.First(i=>i.Id==(menu?"item:":"")+key);
      var p=new Point(left+scale*(t.Box.X+t.Box.Width/2),top+scale*(t.Box.Y+t.Box.Height/2));
      if(Hit(p)!=t||p.X<0||p.X>ActualWidth||p.Y<0||p.Y>ActualHeight)throw new Exception("target "+key+" @ "+p);
@@ -157,7 +195,7 @@ namespace Pulse{
    try{
     RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-    new MainWindow().TestViews();app.Shutdown();return 0;
+    PanelView.TestTimers();new MainWindow().TestViews();app.Shutdown();return 0;
    }catch(Exception e){Console.WriteLine(e);return 1;}
   }
  }

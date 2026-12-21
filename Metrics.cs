@@ -22,11 +22,15 @@ namespace Pulse {
   public double Fps=double.NaN,Low=double.NaN,Ms=double.NaN;
   public double P1=double.NaN,LowByTime=double.NaN,Worst=double.NaN;
   public int Frames,SlowFrames;
-  public uint FpsPid;
+  public uint FpsPid,WorkPid;
+  public double WorkRam=double.NaN,WorkPeak=double.NaN,WorkCpu=double.NaN,WorkPeakCpu=double.NaN;
   public string FrameState="";
   public int GpuLimit=84;
+  public double FanRpm=double.NaN;
+  public bool Shared,TemperatureOnly;
+  public string AdapterId="";
   public bool? Thermal=null;
-  public string CpuName="Процессор", GpuName="NVIDIA GeForce", CpuState="";
+  public string CpuName="Процессор", GpuName="GPU", CpuState="";
   public double CpuTemp {get{return double.IsNaN(Cpu)?Hot:Cpu;}}
   public double RamPct {get{return Ram/RamTotal*100;}}
   public double VramPct {get{return Vram/VramTotal*100;}}
@@ -178,12 +182,13 @@ namespace Pulse {
   public void Dispose(){stopping=true;lock(gate)if(active!=null)try{active.Dispose();}catch{}}
  }
 
- internal sealed class Nvidia : IDisposable {
+ internal sealed class Nvidia : IGraphicsSource {
   [StructLayout(LayoutKind.Sequential)] struct Util{public uint gpu, memory;}
   [StructLayout(LayoutKind.Sequential)] struct Mem{public ulong total, free, used;}
   const string Dll="nvml.dll";
   [DllImport(Dll)]static extern int nvmlInit_v2();
   [DllImport(Dll)]static extern int nvmlShutdown();
+  [DllImport(Dll)]static extern int nvmlDeviceGetCount_v2(out uint count);
   [DllImport(Dll)]static extern int nvmlDeviceGetHandleByIndex_v2(uint i,out IntPtr dev);
   [DllImport(Dll)]static extern int nvmlDeviceGetName(IntPtr d,StringBuilder text,uint n);
   [DllImport(Dll)]static extern int nvmlDeviceGetUtilizationRates(IntPtr d,out Util u);
@@ -198,19 +203,31 @@ namespace Pulse {
   IntPtr gpu;
   bool init;
   int limit=84;
-  string name="NVIDIA GeForce";
+  string name="GPU";
+  readonly string model;
+  readonly int ordinal;
+  readonly bool single;
+  public Nvidia(string target=null,int which=0,bool only=true){single=only;model=target;ordinal=which;if(model!=null)name=model;}
   DateTime retry;
   void Link(){
    if(DateTime.UtcNow<retry)return;
    retry=DateTime.UtcNow.AddSeconds(5);
    if(!init)init=nvmlInit_v2()==0;
-   IntPtr d;
-   if(!init||nvmlDeviceGetHandleByIndex_v2(0,out d)!=0)return;
-   gpu=d;
-   var sb=new StringBuilder(128);
-   if(nvmlDeviceGetName(d,sb,128)==0)name=sb.ToString().Replace("NVIDIA GeForce ","GeForce ");
+   uint count;
+   if(!init||nvmlDeviceGetCount_v2(out count)!=0)return;
+   int index=ordinal;
+   for(uint i=0;i<count;i++){
+    IntPtr d;
+    if(nvmlDeviceGetHandleByIndex_v2(i,out d)!=0)continue;
+    var sb=new StringBuilder(128);
+    bool named=nvmlDeviceGetName(d,sb,128)==0;
+    if((count>1||!single)&&model!=null&&(!named||Adapter.Key(sb.ToString())!=Adapter.Key(model)||index-- > 0))continue;
+    if(named)name=sb.ToString().Replace("NVIDIA GeForce ","GeForce ");
+    gpu=d;break;
+   }
+   if(gpu==IntPtr.Zero)return;
    uint th;
-   if(nvmlDeviceGetTemperatureThreshold(d,3,out th)==0&&th>=70&&th<=95)limit=Math.Min(84,(int)th);
+   if(nvmlDeviceGetTemperatureThreshold(gpu,3,out th)==0&&th>=70&&th<=95)limit=Math.Min(84,(int)th);
   }
   public void Poll(Sample s){
    try{
@@ -294,17 +311,17 @@ namespace Pulse {
   public readonly EventLogFeed Events=new EventLogFeed();
   public readonly Recorder Games=new Recorder();
   Thread worker;
-  readonly Nvidia nv=new Nvidia();
+  public readonly GraphicsProbe Graphics=new GraphicsProbe();
   readonly SystemStats os=new SystemStats();
   readonly ManualResetEvent quit=new ManualResetEvent(false);
   public Sample Latest;
   public void Start(){
    var thread=new Thread(new ThreadStart(delegate {
-    try{do{var sw=Stopwatch.StartNew();var s=new Sample();os.Poll(s);nv.Poll(s);Cpu.CopyTo(s);Games.SampleGames(s,Events);Cpu.GameId=Games.FirstId;
-     if(s.FpsPid!=Games.FirstId){s.Fps=s.Low=s.Ms=s.P1=s.LowByTime=s.Worst=double.NaN;s.FpsPid=0;s.Frames=s.SlowFrames=0;}
+    try{do{var sw=Stopwatch.StartNew();var s=new Sample();os.Poll(s);Graphics.Poll(s);Cpu.CopyTo(s);Games.SampleGames(s,Events);Cpu.GameId=Games.FrameTarget;
+     if(Games.FrameTarget==0||s.FpsPid!=Games.FrameTarget){s.Fps=s.Low=s.Ms=s.P1=s.LowByTime=s.Worst=double.NaN;s.FpsPid=0;s.Frames=s.SlowFrames=0;}
      Interlocked.Exchange(ref Latest,s);
      if(quit.WaitOne((int)Math.Max(0,1000-sw.ElapsedMilliseconds)))break;
-    }while(true);}finally{Games.Dispose();nv.Dispose();}
+    }while(true);}finally{Games.Dispose();Graphics.Dispose();}
    })){IsBackground=true,Name="Pulse readout"};
    worker=thread;thread.Start();
   }

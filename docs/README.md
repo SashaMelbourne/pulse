@@ -1,6 +1,6 @@
 # Pulse на рабочем столе
 
-[К проекту](../README.md)　·　[Ролик в 1440p](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.1/Pulse-overview.mp4)
+[К проекту](../README.md)　·　[Ролик в 1440p](https://github.com/SashaMelbourne/pulse/releases/download/v1.5.0/Pulse-overview.mp4)
 
 Окна отрисованы в Pulse поверх макета рабочего стола Windows 11 с разрешением 1920 × 1080. Показания демонстрационные. Нажми на изображение, чтобы открыть его в полном размере.
 
@@ -35,6 +35,14 @@
 | ![sidebar · светлая](sidebar-silver.jpg) | ![sidebar · LCD](sidebar-lcd.jpg) |
 | **Тёплая** | **Тёмная** |
 | ![sidebar · тёплая](sidebar-sand.jpg) | ![sidebar · тёмная](sidebar-graphite.jpg) |
+
+### Рабочий режим
+
+| Blender | Cinema 4D |
+| --- | --- |
+| ![Blender](work-wide.jpg) | ![Cinema 4D](work-portrait.jpg) |
+| **After Effects** | **Blender в боковой панели** |
+| ![After Effects](work-compact.jpg) | ![Blender](work-sidebar.jpg) |
 
 ### Языки и управление
 

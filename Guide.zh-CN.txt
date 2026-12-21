@@ -1,11 +1,11 @@
-Pulse 1.4.1  ·  作者 Sasha Kovalev
+Pulse 1.5.0  ·  作者 Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 开始使用
-支持 Windows 11 x64。使用 MSI 安装后，从“开始”菜单打开 Pulse。
+运行环境为 Windows 11 x64 和支持 WPF 的 .NET Framework 4.8 或更高版本。
+请安装显卡厂商提供的驱动程序。使用 MSI 安装后，从“开始”菜单打开 Pulse。
 使用便携版时，请将 ZIP 完整解压到可写入的文件夹，再运行 Pulse.exe。
 请将 Pulse.Sensor.exe 与主程序放在同一文件夹。无需另行下载组件。
-显卡数据通过 NVIDIA 驱动程序的 NVML 接口读取。实际可用的指标取决于硬件和驱动程序。
 
 首次启动时，选择“是”并允许 Windows 提权，即可启用处理器温度和帧率监测。
 Pulse.Sensor.exe 会安装按需启动的 Pulse Sensors 服务。如果尚未安装 PawnIO，
@@ -15,6 +15,21 @@ Intel PresentMon。Pulse 本身没有发行者签名。
 设置完成后，服务会随 Pulse 启动，关闭窗口后自动停止。便携版的程序文件可移动，
 服务和驱动程序则保留在原电脑上。
 
+诊断与显卡选择
+按 F1、G 或点击“显卡”区域可打开诊断窗口，查看 Windows 和 .NET 版本、驱动程序
+状态以及可用的处理器和显卡数据。如果有多张显卡，可选择要监测的显卡。
+Pulse 会记住这一选择。此设置仅影响 Pulse 监测的对象。
+
+Pulse 通过 NVML 读取 NVIDIA 显卡数据，通过内置的 LibreHardwareMonitor 0.9.6
+读取 AMD Radeon 和 Intel UHD/Arc 显卡数据。温度、功耗、频率和风扇数据是否
+可用取决于显卡及其驱动程序。某项显示“—”表示该项暂无数据，其他指标仍可使用。
+Intel 集成显卡使用共享系统内存。Pulse 仅通过 NVML 读取显卡过热降频标志。
+
+Pulse Sensors 支持 Intel 和 AMD 锐龙（Ryzen）处理器。如果升级后仍在使用旧版
+服务且缺少锐龙处理器的数据，请关闭 Pulse，运行新版 Pulse.Sensor.exe 并确认
+移除 Pulse Sensors 服务。重新打开 Pulse.exe，在横向标准模式的“处理器”下
+点击“连接”。Intel 用户可以继续使用正常工作的旧版服务。无需卸载 PawnIO。
+
 操作
 右键点击面板或按 Esc 打开菜单，在底部选择 RU、EN 或简中。按 J 可循环切换语言。
 首次启动时默认跟随 Windows 语言。如果不支持该语言，则使用英语。
@@ -23,6 +38,16 @@ Intel PresentMon。Pulse 本身没有发行者签名。
 按 M 移至另一台显示器，按 P 将窗口置顶，按 F11 切换全屏。
 按 I 查看指标与事件，按 F8 保存截图，按 L 打开日志文件夹。
 点击菜单底部的作者姓名，可打开 GitHub 项目页面。
+
+工作模式
+Pulse 可识别 53 款工作软件和渲染器，包括 Blender、Cinema 4D 和 After Effects。
+检测到受支持的三维设计、视频剪辑、CAD 或渲染进程时，Pulse 自动开始记录。
+没有游戏运行时，帧率区域显示所选进程的内存工作集。按 I 可查看该进程占整个
+电脑的 CPU 使用率。工作集可能包含多个进程共用的内存，不能直接相加。
+同时运行多个工作程序时，优先显示 CPU 负载较大的进程，其次考虑内存用量。
+游戏启动后，面板优先显示游戏帧率。各工作进程仍会分别记录 CSV 和 TXT。
+不记录窗口标题、命令行或项目名称。如需排除某个进程，请在 games.txt 中
+添加一行（例如 blender.exe=）并重启 Pulse。
 
 游戏记录
 检测到游戏时，Pulse 自动在本地创建 CSV 日志和 TXT 汇总。数据约每秒更新一次。

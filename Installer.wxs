@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Pulse" Language="1033" Version="1.4.1" Manufacturer="Sasha Kovalev" UpgradeCode="E5BB7E56-AD31-4557-8133-A985A1086B6A">
+  <Product Id="*" Name="Pulse" Language="1033" Version="1.5.0" Manufacturer="Sasha Kovalev" UpgradeCode="E5BB7E56-AD31-4557-8133-A985A1086B6A">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" Description="Pulse for Windows x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of Pulse is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
@@ -11,6 +11,20 @@
     <!-- Native Windows Installer progress in the user's system language. -->
     <Property Id="LIMITUI" Value="1"/>
     <Property Id="ARPNOMODIFY" Value="1"/>
+    <!-- CurrentBuildNumber is REG_SZ. WindowsBuild alone can report a compatibility build. -->
+    <Property Id="PULSE_OS_BUILD" Secure="yes">
+      <RegistrySearch Id="OsBuildNumber" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="PULSE_NET_RELEASE" Secure="yes">
+      <RegistrySearch Id="FrameworkRelease" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes"/>
+    </Property>
+    <Condition Message="Pulse requires Windows 11 x64.">
+      Installed OR UPGRADINGPRODUCTCODE OR (Msix64 AND VersionNT64 AND MsiNTProductType = 1 AND PULSE_OS_BUILD &gt;= 22000)
+    </Condition>
+    <!-- AppSearch returns a raw REG_DWORD with a leading #, as in WiX NetFx48.wxs. -->
+    <Condition Message="Pulse requires .NET Framework 4.8 or later. Check Windows Update.">
+      Installed OR UPGRADINGPRODUCTCODE OR (PULSE_NET_RELEASE &gt;= "#528040")
+    </Condition>
     <Property Id="INSTALLFOLDER" Secure="yes">
       <RegistrySearch Id="CurrentLocation" Root="HKCU" Key="Software\SashaKovalev\Pulse" Name="InstallPath" Type="raw" Win64="yes"/>
     </Property>

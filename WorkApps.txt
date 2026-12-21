@@ -1,0 +1,57 @@
+# Product | Windows process names | optional installation path fragment
+# 3D, sculpting, materials and rendering
+Cinema 4D|Cinema 4D
+Cinema 4D Render|Commandline|Cinema 4D
+Cinema 4D Team Render|Team Render Client
+Blender|blender
+3ds Max|3dsmax
+3ds Max Render|3dsmaxcmd
+3ds Max Batch|3dsmaxbatch
+Maya|maya
+Maya Render|Render|Maya
+Maya Batch|mayabatch
+Houdini|houdini,houdinifx,houdinicore
+Houdini Batch|hbatch|Houdini
+Houdini Mantra|mantra|Houdini
+Houdini Husk|husk|Houdini
+ZBrush|ZBrush
+Substance 3D Painter|Adobe Substance 3D Painter,Substance Painter
+Substance 3D Designer|Adobe Substance 3D Designer,Substance Designer
+Arnold|kick|Arnold
+RenderMan|prman
+Corona|Corona|Corona
+V-Ray|vray
+Redshift|redshiftCmdLine
+OctaneRender|octane,octane_node|Octane
+KeyShot|keyshot
+Metashape|metashape
+RealityScan|RealityScan,RealityCapture
+# Motion, editing, export, compositing and photography
+Nuke|Nuke12.0,Nuke12.1,Nuke12.2,Nuke13.0,Nuke13.1,Nuke13.2,Nuke14.0,Nuke14.1,Nuke15.0,Nuke15.1,Nuke16.0,Nuke16.1,Nuke17.0,Nuke17.1
+After Effects|AfterFX
+After Effects Render|aerender
+Premiere Pro|Adobe Premiere Pro
+Media Encoder|Adobe Media Encoder
+DaVinci Resolve|Resolve|Resolve
+Fusion Studio|Fusion|Blackmagic
+Photoshop|Photoshop
+Lightroom Classic|Lightroom
+Capture One|CaptureOne
+Topaz Video|Topaz Video,Topaz Video AI
+Topaz Photo AI|Topaz Photo AI
+Topaz Gigapixel|Topaz Gigapixel AI
+HandBrake|HandBrake,HandBrakeCLI,HandBrake.Worker
+# Design, engineering and real-time visualization
+AutoCAD|acad
+Inventor|Inventor|Inventor
+Siemens NX|ugraf
+CATIA|CNEXT
+Revit|Revit
+SOLIDWORKS|SLDWORKS
+SketchUp|SketchUp
+Rhino|Rhino
+Fusion 360|Fusion360
+Unreal Engine|UnrealEditor,UE4Editor,UnrealEditor-Cmd,UE4Editor-Cmd
+Unity Editor|Unity|Editor
+Twinmotion|TwinmotionCookedEditor-Win64-Shipping,Twinmotion-Win64-Shipping
+Lumion|Lumion

@@ -4,7 +4,27 @@ using System.Windows.Media;
 
 namespace Pulse {
  internal sealed partial class PanelView {
-  // One size, face and vertical metric for every label, including REC and time.
+  // Timers have their own fixed slot. Neither shaping nor the current digits
+  // participate in positioning the separator, recording indicator or title.
+  const double TimerWidth=110;
+  static readonly Typeface TimerFont=new Typeface("Consolas");
+  static string Span(DateTime a){
+   TimeSpan t=DateTime.UtcNow-a;
+   if(t.TotalSeconds<0)t=TimeSpan.Zero;
+   return ((int)t.TotalHours).ToString("00",System.Globalization.CultureInfo.InvariantCulture)+
+    t.ToString(@"\:mm\:ss",System.Globalization.CultureInfo.InvariantCulture);
+  }
+  void DrawTimer(DateTime start,double right,double y,Brush brush){
+   string value=Span(start);
+   var text=new FormattedText(value,System.Globalization.CultureInfo.InvariantCulture,
+    FlowDirection.LeftToRight,TimerFont,24,brush,1.0);
+   // Very long sessions may have more than two hour digits.
+   double factor=Math.Min(1,TimerWidth/(value.Length*13.25));
+   dc.PushTransform(new MatrixTransform(factor,0,0,1,right-value.Length*13.25*factor,y-text.Height*.5));
+   dc.DrawText(text,new Point(0,0));dc.Pop();
+  }
+
+
   const double StripSize=22.5;
   static readonly Typeface StripFont=Medium;
   double Label(string s,double x,double y,Brush color,int align=0,double width=0){
@@ -33,8 +53,8 @@ namespace Pulse {
     Label(notice?HeaderMessage():Lang.T(st.Detail),cx,portrait?106:y,notice?muted:led,0,(portrait?right:800)-cx);
    }
    if(!portrait||Compact){
-    double timer=Label(Span(GameName!=""?GameSince:History.Started),right,y,ink,2,slim?110:145);
-    if(!slim){right-=timer+26;Box(right,y-10,1.3,22,grid);right-=26;}
+    DrawTimer(GameName!=""?GameSince:History.Started,right,y,ink);
+    if(!slim){right-=TimerWidth+26;Box(right,y-10,1.3,22,grid);right-=26;}
    }
    double gy=slim?84:y,boundary=slim?x:portrait?end+28:824;
    Register("status",x-10,y-24,slim?250:detail?boundary-x:end-x+21,48,st.Detail+"  ·  I");
@@ -49,7 +69,10 @@ namespace Pulse {
     double middle=slim?x+12:nameEnd-width-23;
     if(!Marks.Draw(Marks.Find(Live.Games.FirstFile,GameName),dc,ink,middle,gy+1,23)){
      if(Logo!=null)dc.DrawImage(Logo,new Rect(middle-12,gy-11,24,24));
-     else Txt("\ue7fc",middle,gy+1,23,ink,Icons,1);
+     else if(History.Now.WorkPid!=0){
+      Box(middle-10,gy-7,20,16,null,3,ink,1.9);
+      Box(middle-10,gy-3,20,1.8,ink);
+     }else Txt("\ue7fc",middle,gy+1,23,ink,Icons,1);
     }
    }else Label(portrait||slim?Lang.T("Ожидание игры"):Lang.T("Сеанс"),slim?x:right,gy,muted,slim?0:2);
    Register("logs",boundary-6,gy-21,W-x-boundary+15,46,(GameName!=""?GameName+"\n":"")+

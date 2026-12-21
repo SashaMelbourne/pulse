@@ -21,7 +21,7 @@ class VerifyRecording {
     history.Add(s);
     var status=history.Summary(events,false);
     Check((status.Tone==Tone.Good)==(i==3||i==8),"unstable state after sample "+i);
-    if(i==4)Check(status.Title==(cpu?"Датчик CPU":"Нет данных GPU"),"missing sensor");
+    if(i==4)Check(status.Title==(cpu?"Датчик CPU":"Датчик GPU"),"missing sensor");
    }
    history.Add(S(10.5));Check(history.Summary(events,false).Tone==Tone.Good,"2.5 s boundary");
    for(int i=0;i<4;i++){
@@ -146,12 +146,84 @@ class VerifyRecording {
   Console.WriteLine("PASS 100 titles, 115 EXEs, 100 simulated recordings with FPS, 11 helpers, collision handling and overrides");
  }
 
+ static void WorkChecks(string root,EventLogFeed events){
+  var scan=new GameScan(new string[0]);
+  int products=0,files=0;
+  using(var reader=new StreamReader(typeof(GameScan).Assembly.GetManifestResourceStream("Pulse.WorkApps"))){
+   string line;
+   while((line=reader.ReadLine())!=null){
+    if(line.Length==0||line.StartsWith("#"))continue;
+    var fields=line.Split('|');products++;
+    foreach(string alias in fields[1].Split(',')){
+     string file=alias+".exe";
+     string path=@"D:\Applications\"+(fields.Length==3?fields[2]:"Portable")+"\\"+file;
+     Check(scan.Match(file.ToUpperInvariant(),path)==fields[0],"work executable "+file);
+     if(fields.Length==3)Check(scan.Match(file,"")==""&&scan.Match(file,@"D:\Unrelated\"+file)=="","work path "+file);
+     files++;
+    }
+   }
+  }
+  Check(products==53&&files==79,"work catalog size");
+  Console.WriteLine("PASS {0} work products and renderers, {1} executables and path guards",products,files);
+
+  Check(scan.Match("CINEMA 4D.EXE","")=="Cinema 4D"&&scan.Match("Blender.exe","")=="Blender","3D editor detection");
+  Check(scan.Match("AfterFX.exe","")=="After Effects"&&scan.Match("aerender.exe","").Contains("After Effects"),"After Effects and render process");
+  Check(scan.Match("Commandline.exe",@"D:\Maxon\Cinema 4D 2026\Commandline.exe").Contains("Cinema 4D"),"Cinema 4D command-line render");
+  foreach(var file in new[]{"Commandline.exe","Render.exe","AdobeIPCBroker.exe","Adobe Crash Reporter.exe","BlenderLauncher.exe","AfterFXHelper.exe","Unity Hub.exe"})
+   Check(scan.Match(file,@"C:\Tools\"+file)=="","unexpected work process "+file);
+  Check(new GameScan(new[]{"blender.exe="}).Match("BLENDER.EXE","")=="","work exclusion");
+
+  uint pid;
+  using(var self=System.Diagnostics.Process.GetCurrentProcess())pid=(uint)self.Id;
+  var meter=new WorkMeter();
+  meter.Poll(pid);Check(meter.Ram>0,"own process working set");
+  meter.Poll(uint.MaxValue);
+  Check(double.IsNaN(meter.Ram)&&double.IsNaN(meter.Cpu),"missing PID does not reuse stale readings");
+  int original=Lang.Index;
+  try{
+   for(int lang=0;lang<3;lang++){
+    Lang.Index=lang;
+    string dir=Directory.CreateDirectory(Path.Combine(root,"work-"+lang)).FullName;
+    var jobs=new List<Game>{new Game(pid,"Blender","blender.exe",true)};
+    using(var rec=new Recorder(dir)){
+     var a=S(0);rec.Record(a,events,jobs);
+     Check(rec.PrimaryRecording&&rec.FirstId==pid&&rec.FrameTarget==0&&a.WorkPid==pid&&a.WorkRam>0,"work session start");
+     var game=new Game(1,"Counter-Strike 2","cs2.exe");
+     jobs.Add(game);
+     var b=S(1);rec.Record(b,events,jobs);
+     Check(rec.FirstId==game.Id&&rec.FrameTarget==game.Id&&b.WorkPid==0&&rec.Since==b.At,"game takes priority after editor");
+     jobs.Reverse();
+     var c=S(2);rec.Record(c,events,jobs);
+     Check(rec.FrameTarget==game.Id&&c.WorkPid==0&&rec.Since==b.At,"game retains priority after list reorder");
+     jobs.Remove(game);
+     Lang.Index=(lang+1)%3;
+     var d=S(3);rec.Record(d,events,jobs);
+     Check(rec.FirstId==pid&&rec.FrameTarget==0&&d.WorkPid==pid&&rec.Since==a.At&&rec.PrimaryRecording,"resume original editor timer");
+     Check(d.WorkRam>0&&d.WorkPeak>=d.WorkRam&&d.WorkPeak>=a.WorkRam&&d.WorkCpu>=0&&d.WorkPeakCpu>=d.WorkCpu&&d.WorkPeakCpu<=100,"work samples and peaks");
+     jobs.Clear();
+     var e=S(4);rec.Record(e,events,jobs);
+     Check(!rec.PrimaryRecording&&rec.FirstId==0&&rec.FrameTarget==0&&e.WorkPid==0&&rec.Since==DateTime.MinValue,"work process exit");
+    }
+    string path=Directory.GetFiles(dir,"*Blender_*.csv").Single();
+    var lines=File.ReadAllLines(path);
+    string prefix=new[]{"Время;ОЗУ процесса ГиБ;CPU процесса %;","Time;Process RAM GiB;Process CPU %;","时间;进程内存 GiB;进程 CPU %;"}[lang];
+    Check(lines.Length==5&&lines[0].StartsWith(prefix)&&!lines[0].Contains("FPS")&&lines.All(line=>line.Split(';').Length==22),"one uninterrupted localized work CSV");
+    Check(lines.Skip(1).All(line=>line.Split(';')[1]!="")&&lines.Last().Split(';')[2]!="","process memory recorded throughout game, CPU after sampling");
+    string text=File.ReadAllText(Path.ChangeExtension(path,"txt"));
+    Check(!text.Contains("FPS")&&text.Contains(new[]{"Запись завершена","Recording finished","记录结束"}[lang]),"final work summary language");
+    var gameCsv=File.ReadAllLines(Directory.GetFiles(dir,"*Counter-Strike*.csv").Single());
+    Check(gameCsv.Length==3&&gameCsv.All(line=>line.Split(';').Length==28)&&gameCsv.Skip(1).All(line=>line.Split(';')[1]=="118"),"concurrent game FPS preserved");
+   }
+  }finally{Lang.Index=original;}
+  Console.WriteLine("PASS work detection, render paths, missing PID, concurrent game priority, continuous work logs and three languages");
+ }
+
  [STAThread]static int Main(){
   try{
    var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recording-"+Guid.NewGuid().ToString("N"))).FullName;
    using(var feed=new Feed()){
     var events=feed.Events;events.Reset();events.Available=true;
-    CatalogChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
+    CatalogChecks(folder,events);WorkChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
     Check(Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))==2&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("en-US"))==1&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))==0,"UI culture");
     for(int n=0;n<3;n++){
      Lang.Index=n;events.Reset();events.Available=true;

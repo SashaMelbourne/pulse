@@ -1,12 +1,11 @@
-Pulse 1.4.1  ·  Sasha Kovalev
+Pulse 1.5.0  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
-Windows 11 x64. With the MSI, launch Pulse from Start. With the ZIP,
-extract the entire folder to a writable location and open Pulse.exe.
-Keep Pulse.Sensor.exe beside it. No separate downloads are needed.
-Pulse uses the NVIDIA driver (NVML) for GPU readings. Sensor availability
-depends on the hardware and drivers.
+Pulse runs on Windows 11 x64 with .NET Framework 4.8 or later and WPF.
+Install the graphics driver from your GPU manufacturer. With the MSI,
+launch Pulse from Start. With the ZIP, extract the entire folder to a
+writable location and open Pulse.exe. Keep Pulse.Sensor.exe beside it.
 
 On first launch, choose Yes and approve the Windows prompt to enable CPU
 temperature and FPS. Pulse.Sensor.exe installs the on-demand Pulse Sensors
@@ -16,6 +15,25 @@ Decline for basic readings, then select Connect in the Processor tile later.
 After setup, the service starts with Pulse and stops when the window closes.
 The ZIP makes the app portable. The service and driver stay on the PC.
 
+DIAGNOSTICS AND GPU SELECTION
+Click the Graphics card tile or press F1 or G. Diagnostics shows the
+Windows and .NET versions, driver status and available CPU and GPU readings.
+If you have multiple GPUs, select the one to monitor. Pulse remembers your
+choice. This setting only affects monitoring in Pulse.
+
+Pulse reads NVIDIA GPUs through NVML and AMD Radeon and Intel UHD/Arc
+through the bundled LibreHardwareMonitor 0.9.6. Temperature, power, clock
+speed and fan readings depend on the card and driver. A dash means that
+reading is unavailable. Other readings can still work. Intel integrated
+graphics use shared system memory. Only NVML can report the GPU thermal
+throttling flag in Pulse.
+
+Pulse Sensors supports Intel and AMD Ryzen processors. If Ryzen readings
+are missing after upgrading from an older service, close Pulse, run the
+new Pulse.Sensor.exe and confirm removal of Pulse Sensors. Open Pulse.exe
+and select Connect in the Processor tile in the standard landscape view.
+You can keep a working service on Intel. Leave PawnIO installed.
+
 CONTROLS
 Right-click or press Esc for the menu. Choose RU, EN or 简中 at the bottom.
 J cycles languages. The first launch follows Windows, with English as fallback.
@@ -24,6 +42,17 @@ C cycles four themes. D toggles light and dark. T changes graph history.
 M moves to the next display. P pins the window. F11 toggles full screen.
 I opens metrics and events. F8 saves a snapshot. L opens the logs.
 Click the author name in the menu to open the project on GitHub.
+
+WORK APPS
+Pulse recognizes 53 work apps and renderers, including Blender, Cinema 4D
+and After Effects. Logging begins when Pulse detects a process. When
+there is no game, the FPS tile shows the selected process's working set
+in physical memory. Press I to see its CPU usage as a share of the
+whole PC. Shared memory may appear in multiple processes. The busiest app
+gets priority by CPU, then RAM. Games take priority over work apps.
+Each recognized work process gets its own CSV and TXT, even during a game.
+Window titles, commands and project names are not recorded. To exclude
+a process, add blender.exe= (or another filename) to games.txt and restart.
 
 RECORDING
 While Pulse is running, detected games get a local CSV log and TXT summary.

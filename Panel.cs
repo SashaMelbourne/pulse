@@ -104,16 +104,35 @@ namespace Pulse {
    db.Freeze();tiles[k]=db;return db;
   }
   string F(double v,int dec=0){return double.IsNaN(v)?"—":v.ToString("F"+dec,uiCulture);}
-  static string Span(DateTime a){TimeSpan t=DateTime.UtcNow-a;if(t.TotalSeconds<0)t=TimeSpan.Zero;return ((int)t.TotalHours).ToString("00")+t.ToString(@"\:mm\:ss");}
+  Sample DisplaySample(){
+   var s=History.Now;
+   return Stale?new Sample{CpuState=Lang.T("Пауза"),WorkPid=s.WorkPid}:s;
+  }
+  string[] WorkLabels(){
+   return new[]{Lang.T("ОЗУ"),Lang.T("Пик ОЗУ"),Lang.T("Загрузка CPU"),Lang.T("Пик CPU")};
+  }
+  string[] WorkValues(Sample s){
+   string unit=Lang.T(" ГиБ");
+   return new[]{F(s.WorkRam,1)+unit,F(s.WorkPeak,1)+unit,F(s.WorkCpu,1)+" %",F(s.WorkPeakCpu,1)+" %"};
+  }
   void Graph(int idx,double x,double y,Brush b,double cap,int rows=8){
    const int cols=60,step=6;
    int[] heights=new int[cols];double sec=Range[Period];
+   var current=History.Now;
    for(int i=History.Items.Count-1;i>=0;i--){
-    var a=History.Items[i];double elapsed=(History.Now.At-a.At).TotalSeconds;
+    var a=History.Items[i];double elapsed=(current.At-a.At).TotalSeconds;
     int col=cols-1-(int)Math.Floor(elapsed/(sec/cols)+.1);
     if(col<0)break;if(col>=cols)continue;
-    if(idx==2&&a.FpsPid!=History.Now.FpsPid)continue;
-    double v=idx==2?a.Fps:History.Value(a,idx);
+    double v;
+    if((idx==1||idx==4)&&a.AdapterId!=current.AdapterId)break;
+    if(idx!=2)v=History.Value(a,idx);
+    else if(current.WorkPid!=0){
+     if(a.WorkPid!=current.WorkPid)continue;
+     v=a.WorkRam;
+    }else{
+     if(a.WorkPid!=0||a.FpsPid!=current.FpsPid)continue;
+     v=a.Fps;
+    }
     if(double.IsNaN(v)||!(cap>0))continue;
     int n=(int)Math.Min(rows,Math.Max(1,Math.Round(rows*v/cap)));
     heights[col]=Math.Max(heights[col],n);
@@ -142,24 +161,37 @@ namespace Pulse {
    string[] title={Lang.T("Процессор"),Lang.T("Видеокарта"),"FPS",Lang.T("Загрузка CPU"),Lang.T("Загрузка GPU"),Lang.T("Видеопамять")};
    string fpsHint=GameName==""?Lang.T("Ожидание игры"):s.FrameState=="file"?Lang.T("Проверь PresentMon.exe"):s.FrameState=="offline"?Lang.T("Нет связи с PresentMon"):double.IsNaN(s.Fps)?Lang.T("Ожидание кадров"):Lang.T("Частота кадров");
    string[] sub={Lang.T(s.CpuName),s.GpuName,fpsHint, Lang.T("Все логические ядра"),Lang.T("Графический процессор"),Lang.T("Выделенная память")};
+   if(s.Shared){title[5]=Lang.T("Общая память GPU");sub[5]=Lang.T("Из оперативной памяти");}
    string[] unit={"°C","°C",Lang.T("ГиБ"),"%","%",Lang.T("ГиБ")};
    double[] limits={100,100,s.RamTotal,100,100,s.VramTotal};
    double v=History.Value(s,i),peak=History.Peaks[i],cap=limits[i];
-   bool mem=i==5;
-   if(i==2){v=s.Fps;cap=160;peak=double.NaN;unit[i]="";
+   bool mem=i==5,work=i==2&&s.WorkPid!=0;
+   if(work){
+    title[i]=Lang.T("ОЗУ процесса");
+    int extra=GameName.IndexOf("  +",StringComparison.Ordinal);
+    sub[i]=extra<0?GameName:GameName.Substring(0,extra);
+    v=s.WorkRam;peak=s.WorkPeak;
+    if(peak>0)cap=Math.Max(1,Math.Ceiling(peak*1.1));
+   }else if(i==2){v=s.Fps;cap=160;peak=double.NaN;unit[i]="";
     for(int k=History.Items.Count-1;k>=0;k--){var a=History.Items[k];if((s.At-a.At).TotalSeconds>Range[Period])break;
      if(a.FpsPid==s.FpsPid&&!double.IsNaN(a.Fps)&&(double.IsNaN(peak)||peak<a.Fps))peak=a.Fps;}
     if(peak>cap+3)cap=Math.Ceiling(peak/60)*60;
    }
-   double pitch=Math.Min(mem?12.4:13.65,Math.Max(9.6,(rowH-169)/7.0));
-   if(i==2&&v>=999.5)pitch=Math.Min(9.7,pitch);
+   double pitch=Math.Min(mem||work?12.4:13.65,Math.Max(9.6,(rowH-169)/7.0));
+   string value=double.IsNaN(v)?"--":F(v,mem||(work&&v<99.95)?1:0);
+   if(work||mem){
+    // Reserve room for the unit and the two right-aligned rows on large-memory PCs.
+    int dots=value.Length*6-((value.Contains(",")||value.Contains("."))?4:0);
+    pitch=Math.Min(pitch,196.0/dots);
+   }else if(i==2&&v>=999.5)pitch=Math.Min(9.7,pitch);
    double valY=y+(Vertical?Math.Min(84,Math.Max(68,68+(rowH-260)*.18)):68);
    var c=ink;
    if((i==0&&v>=90)||(i==1&&v>=s.GpuLimit-4)||(mem&&v/cap>=0.95))c=alert;
    if((i==0&&v>=97)||(i==1&&(v>=s.GpuLimit||s.Thermal==true)))c=hot;
    Txt(title[i],x,y+13,Vertical?35:33,ink,Light);
-   Txt(sub[i],x+1,y+44,Vertical?19:18.3,muted,Font,0,365);
-   string value=double.IsNaN(v)?"--":F(v,mem?1:0);
+   if(i==1)Register("diagnostics",x,y-6,366,rowH+6,Lang.T("Диагностика и выбор GPU  ·  F1"));
+   if(i<=1)HardwareLabel(sub[i],x+1,y+44,Vertical?19:18.3,365,muted);
+   else Txt(sub[i],x+1,y+44,Vertical?19:18.3,muted,Font,0,365);
    double end=Matrix(value,x,valY,pitch,c);
    Txt(unit[i],end+1,valY+12,21,c,Medium);
    double mid=valY+pitch*3.5;
@@ -174,20 +206,23 @@ namespace Pulse {
     switch(i){
      case 0:r1=F(s.CpuPower)+Lang.T(" Вт");r2=F(s.CpuMHz/1000,2)+Lang.T(" ГГц");break;
      case 1:r1=F(s.GpuPower)+Lang.T(" Вт");r2=F(s.GpuMHz/1000,2)+Lang.T(" ГГц");break;
-     case 2:r1=F(s.Low)+" FPS";r2=Lang.T("1% low · 10 с");break;
+     case 2:
+      if(work){r1=F(s.Ram,s.Ram<999.95?1:0)+Lang.T(" ГиБ");r2=Lang.T("вся система");}
+      else {r1=F(s.Low)+" FPS";r2=Lang.T("1% low · 10 с");}
+      break;
      case 5:r1=F(v/cap*100)+" %";r2=Lang.T("из ")+F(cap)+Lang.T(" ГиБ");break;
      case 3:r1=F(s.Hot)+" °C";r2=Lang.T("макс. ядро");break;
-     case 4:r1=F(s.Fan)+" %";r2=Lang.T("вентилятор");break;
+     case 4:r1=double.IsNaN(s.Fan)&&!double.IsNaN(s.FanRpm)?F(s.FanRpm)+Lang.T(" об/мин"):F(s.Fan)+" %";r2=Lang.T("вентилятор");break;
     }
     Txt(r1,x+360,mid-14,21.5,ink,Font,2);
     Txt(r2,x+360,mid+14,17.4,muted,Font,2);
    }
-   if(i==2)Register("status",x,y-6,366,rowH+6,Lang.T("1% low, P1 и самый длинный кадр за 10 секунд  ·  I"));
+   if(i==2)Register("status",x,y-6,366,rowH+6,work?Lang.T("ОЗУ и загрузка CPU этого процесса  ·  I"):Lang.T("1% low, P1 и самый длинный кадр за 10 секунд  ·  I"));
    double gy=y+rowH-86;
    int rows=Vertical?Math.Max(7,Math.Min(18,(int)((rowH-215)/6))):8;
    if(mem)Gauge(x+1,gy-(rows-8)*3,v/cap*100,c);else Graph(i,x,gy-(rows-8)*6,c,cap,rows);
    double suffix=Txt(mem?Lang.T("Пик  ")+F(peak,1)+Lang.T(" ГиБ"):Range[Period]/60+Lang.T(" мин"),x+360,gy+65,17.5,muted,Font,2);
-   Txt(i==2?Lang.T("Кадр  ")+F(s.Ms,1)+Lang.T(" мс"):i==0&&double.IsNaN(v)?Lang.T(s.CpuState):mem?Lang.T("Свободно  ")+F(cap-v,1)+Lang.T(" ГиБ"):Lang.T("Пик  ")+F(peak)+" "+unit[i],x+1,gy+65,17.5,muted,Font,0,344-suffix);
+   Txt(i==2&&!work?Lang.T("Кадр  ")+F(s.Ms,1)+Lang.T(" мс"):i==0&&double.IsNaN(v)?Lang.T(s.CpuState):mem?Lang.T("Свободно  ")+F(cap-v,1)+Lang.T(" ГиБ"):Lang.T("Пик  ")+F(peak,work?1:0)+" "+unit[i],x+1,gy+65,17.5,muted,Font,0,344-suffix);
   }
   protected override void OnRender(DrawingContext d){
    if(ActualWidth<2||ActualHeight<2||Live==null)return;
@@ -200,7 +235,7 @@ namespace Pulse {
    Box(0,0,ActualWidth,ActualHeight,shell);
    dc.PushTransform(new MatrixTransform(scale,0,0,scale,left,top));
    Chassis(176,0);
-   Sample s=Stale?new Sample{CpuState=Lang.T("Пауза")}:History.Now;
+   Sample s=DisplaySample();
    LandscapeBody(s);
    Footer();if(MenuOpen)Menu();dc.Pop();dc=null;
   }

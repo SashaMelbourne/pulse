@@ -11,6 +11,7 @@ namespace Pulse {
  internal sealed class History {
   public readonly List<Sample> Items=new List<Sample>();
   public readonly double[] Peaks={double.NaN,double.NaN,double.NaN,double.NaN,double.NaN,double.NaN};
+  public bool Aggregate;
   public int Trips;
   public DateTime Started=DateTime.UtcNow;
   public DateTime LastAlarm;
@@ -23,7 +24,11 @@ namespace Pulse {
   public void Add(Sample s){
    if(s==null)return;
    if(Items.Count>0&&s.At<=Now.At)Items.Clear();
-   if(s.Thermal==true&&(Items.Count==0||Now.Thermal!=true))Trips++;
+   if(Items.Count>0&&Now.AdapterId!=s.AdapterId){
+    if(!Aggregate){Peaks[1]=Peaks[4]=Peaks[5]=double.NaN;Trips=0;}
+    LastAlarm=DateTime.MinValue;LastMessage="";
+   }
+   if(s.Thermal==true&&(Items.Count==0||Now.AdapterId!=s.AdapterId||Now.Thermal!=true))Trips++;
    Items.Add(s);
    if(Items.Count>925)Items.RemoveRange(0,Items.Count-925);
    for(int i=0;i<6;i++){double v=Value(s,i);if(!double.IsNaN(v)&&(double.IsNaN(Peaks[i])||Peaks[i]<v))Peaks[i]=v;}
@@ -45,22 +50,22 @@ namespace Pulse {
    Sample z=Now;
    if(z.Thermal==true)return new State(Tone.Bad,"GPU снизил частоту","Видеокарта замедлилась из-за нагрева");
    if(z.CpuTemp>=100||z.Hot>=100||Sustained(3,s=>s.CpuTemp>=97||s.Hot>=97))return new State(Tone.Bad,"Горячий CPU","Температура у предела. Проверь охлаждение");
-   if(Sustained(3,s=>s.Gpu>=s.GpuLimit))return new State(Tone.Bad,"Горячий GPU","Достигнут температурный порог GPU");
+   if(Sustained(3,s=>s.AdapterId==z.AdapterId&&s.Gpu>=s.GpuLimit))return new State(Tone.Bad,"Горячий GPU","Достигнут температурный порог GPU");
    if(Sustained(5,s=>s.CpuTemp>=90||s.Hot>=90))return new State(Tone.Warn,"Нагрев CPU","90 °C и выше дольше пяти секунд");
-   if(Sustained(5,s=>s.Gpu>=s.GpuLimit-4))return new State(Tone.Warn,"Нагрев GPU","Осталось 4 °C или меньше до порога");
+   if(Sustained(5,s=>s.AdapterId==z.AdapterId&&s.Gpu>=s.GpuLimit-4))return new State(Tone.Warn,"Нагрев GPU","Осталось 4 °C или меньше до порога");
    if(Sustained(10,s=>s.RamPct>=95))return new State(Tone.Warn,"Мало ОЗУ","Занято 95 % или больше оперативной памяти");
-   if(Sustained(10,s=>s.VramPct>=95))return new State(Tone.Warn,"Мало VRAM","Занято 95 % или больше видеопамяти");
+   if(Sustained(10,s=>s.AdapterId==z.AdapterId&&s.VramPct>=95))return new State(Tone.Warn,"Мало VRAM","Занято 95 % или больше видеопамяти");
    return null;
   }
   internal static bool Complete(Sample s,bool eventsAvailable){
    return !double.IsNaN(s.CpuTemp)&&!double.IsNaN(s.Gpu)&&!double.IsNaN(s.Ram)&&
-    !double.IsNaN(s.Vram)&&s.Thermal.HasValue&&eventsAvailable;
+    !double.IsNaN(s.Vram)&&(s.Thermal.HasValue||s.TemperatureOnly)&&eventsAvailable;
   }
   internal bool TemperaturesReady(){
    if(Items.Count<4)return false;
    for(int i=Items.Count-4;i<Items.Count;i++){
     var s=Items[i];
-    if(double.IsNaN(s.CpuTemp)||double.IsNaN(s.Gpu))return false;
+    if(s.AdapterId!=Now.AdapterId||double.IsNaN(s.CpuTemp)||double.IsNaN(s.Gpu))return false;
     if(i>Items.Count-4&&(s.At-Items[i-1].At).TotalSeconds>2.5)return false;
    }
    return true;
@@ -73,11 +78,13 @@ namespace Pulse {
     Lang.T("События оборудования за сеанс  ")+log.Whea);
    if(log.Display>0)return new State(Tone.Warn,Lang.T("Сброс видеодрайвера"),Lang.T("Сбросов за сеанс  ")+log.Display);
    Sample z=Now;
-   if(double.IsNaN(z.Gpu))return new State(Tone.Warn,Lang.T("Нет данных GPU"),Lang.T("Проверь драйвер NVIDIA"));
+   if(double.IsNaN(z.Gpu)&&!double.IsNaN(z.GpuLoad))return new State(Tone.Info,Lang.T("Датчик GPU"),Lang.T("Драйвер не передаёт температуру  ·  F1"));
+   if(double.IsNaN(z.Gpu))return new State(Tone.Warn,Lang.T("Нет данных GPU"),Lang.T("Проверь драйвер GPU  ·  F1"));
    if(double.IsNaN(z.CpuTemp))return new State(Tone.Info,Lang.T("Датчик CPU"),z.CpuState==CpuLink.SettingUp?Lang.T("Ожидаю разрешения Windows"):z.CpuState==CpuLink.Connecting||z.CpuState==CpuLink.Reconnecting?Lang.T("Подключаю датчики"):z.CpuState==CpuLink.Empty?Lang.T("Нет показаний процессора"):Lang.T("Нажми «Подключить» в блоке процессора"));
    if(!Complete(z,log.Available))return new State(Tone.Info,Lang.T("Неполные данные"),Lang.T("Часть показателей недоступна"));
    if((z.At-LastAlarm).TotalSeconds<15)return new State(Tone.Info,Lang.T("Наблюдение"),Lang.T("Недавнее предупреждение. Нажми для деталей"));
    if(!TemperaturesReady())return new State(Tone.Info,Lang.T("Сбор данных"),Lang.T("Проверяю показания датчиков"));
+   if(z.TemperatureOnly)return new State(Tone.Good,Lang.T("Нагрев в норме"),Lang.T("Данных о троттлинге GPU нет"));
    return new State(Tone.Good,Lang.T("Всё в норме"),Lang.T("Температуры в норме, ошибок не видно"));
   }
  }

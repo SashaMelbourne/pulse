@@ -25,7 +25,7 @@ namespace Pulse {
    top=(ActualHeight-scale*h)/2-trim*scale;
    W=designW+2*inset;H=h+(narrow?0:Vertical?283:171);
    dc.PushTransform(new MatrixTransform(scale,0,0,scale,left,top));
-   Sample s=Stale?new Sample{CpuState=Lang.T("Пауза")}:History.Now;
+   Sample s=DisplaySample();
    if(narrow){
     Header(2);
     if(Details)SlimDetails(s);
@@ -45,11 +45,15 @@ namespace Pulse {
   void SlimDetails(Sample s){
    string[] title={"1% low","P1",Lang.T("1% по времени"),Lang.T("Макс. кадр"),Lang.T("Кадры в 1%"),Lang.T("ОЗУ"),Lang.T("Ядро CPU"),Lang.T("Снижение частоты GPU"),Lang.T("События ПК"),Lang.T("Сбросы драйвера"),Lang.T("Пик CPU"),Lang.T("Пик GPU"),Lang.T("Нагрев CPU"),Lang.T("Нагрев GPU"),Lang.T("ОЗУ или VRAM")};
    string[] values={F(s.Low,1)+" FPS",F(s.P1,1)+" FPS",F(s.LowByTime,1)+" FPS",F(s.Worst,1)+Lang.T(" мс"),s.Frames==0?"—":s.SlowFrames+" / "+s.Frames,F(s.Ram,1)+Lang.T(" ГиБ"),F(s.Hot)+" °C",s.Thermal.HasValue?History.Trips+Lang.T(" эп."):"—",Live.Events.Available?Live.Events.Whea.ToString():"—",Live.Events.Available?Live.Events.Display.ToString():"—",F(History.Peaks[0])+" °C",F(History.Peaks[1])+" °C",Lang.T("90 °C  /  5 с"),(s.GpuLimit-4)+Lang.T(" °C  /  5 с"),Lang.T("95 %  /  10 с")};
+   if(s.WorkPid!=0){
+    Array.Copy(WorkLabels(),title,4);Array.Copy(WorkValues(s),values,4);
+    title[4]="PID";values[4]=s.WorkPid.ToString();
+   }
    double dy=(H-340)/19.5,y=180;
    for(int i=0;i<title.Length;i++){
     if(i==0||i==5||i==12){
      if(i>0){Rule(37,y-dy*.27,360,grid);y+=dy*.48;}
-     Txt(i==0?Lang.T("Кадры за 10 с"):i==5?Lang.T("Система"):Lang.T("Пороги"),37,y,30,ink,Light);
+     Txt(i==0?(s.WorkPid!=0?Lang.T("Процесс"):Lang.T("Кадры за 10 с")):i==5?Lang.T("Система"):Lang.T("Пороги"),37,y,30,ink,Light);
      y+=dy*1.1;
     }
     double valueWidth=Txt(values[i],397,y,21,ink,Medium,2);
