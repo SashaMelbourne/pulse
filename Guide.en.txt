@@ -1,4 +1,4 @@
-Pulse 1.4.0  ·  Sasha Kovalev
+Pulse 1.4.1  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -27,6 +27,7 @@ Click the author name in the menu to open the project on GitHub.
 
 RECORDING
 While Pulse is running, detected games get a local CSV log and TXT summary.
+This version adds 100 games. Pulse reads their icons from local game files.
 Samples update about once a second. Charts cover 1, 5 or 15 minutes.
 1% low averages the individual frame rates of the slowest 1% of frames in
 the last 10 seconds, with at least 100 frames. FPS tracks Present events

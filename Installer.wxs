@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Pulse" Language="1033" Version="1.4.0" Manufacturer="Sasha Kovalev" UpgradeCode="E5BB7E56-AD31-4557-8133-A985A1086B6A">
+  <Product Id="*" Name="Pulse" Language="1033" Version="1.4.1" Manufacturer="Sasha Kovalev" UpgradeCode="E5BB7E56-AD31-4557-8133-A985A1086B6A">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" Description="Pulse for Windows x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of Pulse is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>

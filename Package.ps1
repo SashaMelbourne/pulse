@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 $WixBin=(Resolve-Path $WixBin).Path
 & .\Rebuild.ps1
 & .\Verify.ps1
-$version='1.4.0'
+$version='1.4.1'
 $files=@('Pulse.exe','Pulse.Sensor.exe','Guide.ru.txt','Guide.en.txt','Guide.zh-CN.txt','games.example.txt')
 $files+=@('Components','HidSharp','LibreHardwareMonitor-notices','Microsoft.NET','MPL-2.0','PresentMon') | ForEach-Object {"Licenses/$_.txt"}
 $dist=New-Item -ItemType Directory -Force 'dist'

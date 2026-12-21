@@ -114,12 +114,44 @@ class VerifyRecording {
   Check(images.Length==4&&images.All(p=>File.ReadAllBytes(p)[0]==137),"manual snapshot collision");
   Console.WriteLine("PASS unique snapshots at identical timestamp and preview replacement");
  }
+ static void CatalogChecks(string root,EventLogFeed events){
+  var scan=new GameScan(new string[0]);
+  var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var aliases=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  string dir=Directory.CreateDirectory(Path.Combine(root,"catalog")).FullName;
+  using(var log=new Recorder(dir)){
+   uint id=300;
+   foreach(var row in GameScan.Catalog()){
+    Check(aliases.Add(row.Key),"duplicate "+row.Key);
+    string name=scan.Match(row.Key.ToUpperInvariant(),"");
+    Check(name==row.Value&&name==scan.Match(row.Key,@"D:\Custom\"+row.Key),"game alias "+row.Key);
+    if(!names.Add(name))continue;
+    var game=new Game(++id,name,row.Key);
+    var s=S(id);s.FpsPid=id;s.Fps=123;s.Low=97;s.Ms=1000.0/123;
+    log.Record(s,events,new List<Game>{game});
+    Check(log.FirstId==id&&log.FirstFile==row.Key&&log.PrimaryRecording&&log.Name==name,"selected game "+name);
+    log.Record(S(id+.5),events,new List<Game>());
+   }
+  }
+  var files=Directory.GetFiles(dir,"*.csv");
+  Check(aliases.Count==115&&names.Count==100&&files.Length==100&&Directory.GetFiles(dir,"*.txt").Length==100,"catalog size and logs");
+  foreach(string path in files)Check(File.ReadAllLines(path)[1].Contains(";123;97;"),"FPS in "+path);
+  foreach(string exe in new[]{"LariLauncher.exe","MarvelRivals_Launcher.exe","DayZUninstaller.exe","DayZServer_x64.exe","CrashReportClient.exe","EasyAntiCheat_EOS.exe","ffxivlauncher.exe","MHW_ModManager.exe","uplayinstaller.exe","Steam.exe","EpicGamesLauncher.exe"})
+   Check(scan.Match(exe,@"D:\SteamApps\common\Title\"+exe)=="","helper "+exe);
+  Check(scan.Match("bg3.exe",@"D:\SteamApps\common\Battle Grounds III\bg3.exe")=="Battle Grounds III","ambiguous bg3");
+  Check(scan.Match("MonsterHunterWilds.exe",@"D:\Games\MonsterHunterWildsBenchmark\MonsterHunterWilds.exe")=="","benchmark");
+  var custom=new GameScan(new[]{"HADES.exe=My Hades","VALHEIM.exe=","bg3=Custom"});
+  Check(custom.Match("hades.exe","")=="My Hades"&&custom.Match("Valheim.exe","")==""&&custom.Match("bg3.exe","")=="Custom","override");
+  Check(scan.Match("cs2.exe","")=="Counter-Strike 2"&&scan.Match("FortniteClient-Win64-Shipping.exe","")=="Fortnite","existing games");
+  Console.WriteLine("PASS 100 titles, 115 EXEs, 100 simulated recordings with FPS, 11 helpers, collision handling and overrides");
+ }
+
  [STAThread]static int Main(){
   try{
    var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recording-"+Guid.NewGuid().ToString("N"))).FullName;
    using(var feed=new Feed()){
     var events=feed.Events;events.Reset();events.Available=true;
-    HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
+    CatalogChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
     Check(Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))==2&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("en-US"))==1&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))==0,"UI culture");
     for(int n=0;n<3;n++){
      Lang.Index=n;events.Reset();events.Available=true;

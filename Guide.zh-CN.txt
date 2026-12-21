@@ -1,4 +1,4 @@
-Pulse 1.4.0  ·  作者 Sasha Kovalev
+Pulse 1.4.1  ·  作者 Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 开始使用
@@ -26,6 +26,7 @@ Intel PresentMon。Pulse 本身没有发行者签名。
 
 游戏记录
 检测到游戏时，Pulse 自动在本地创建 CSV 日志和 TXT 汇总。数据约每秒更新一次。
+此版本新增 100 款游戏的识别支持。游戏图标从本地游戏文件中读取。
 图表可显示最近 1、5 或 15 分钟的数据。1% low 取最近 10 秒内最慢的 1% 帧，
 将每帧耗时换算成帧率后取平均值。至少需要 100 帧。
 FPS 根据首个游戏的 Present 事件计算，可能与屏幕实际显示的帧率不同。

@@ -20,7 +20,7 @@ using Rectangle=System.Drawing.Rectangle;
 [assembly:AssemblyDescription("https://github.com/SashaMelbourne/pulse")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Pulse")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.4.1.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Pulse {
  internal sealed partial class MainWindow:Window {

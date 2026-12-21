@@ -1,0 +1,105 @@
+# Action and shooters
+Marvel Rivals|Marvel-Win64-Shipping
+Delta Force|DeltaForceClient-Win64-Shipping
+Ready or Not|ReadyOrNot-Win64-Shipping
+Insurgency: Sandstorm|InsurgencyClient-Win64-Shipping
+Arma 3|arma3_x64,arma3
+DayZ|DayZ_x64,DayZ
+Battlefield 1|bf1
+Battlefield 4|bf4
+Battlefield V|bfv
+Halo Infinite|HaloInfinite
+Titanfall 2|Titanfall2
+The Division 2|TheDivision2
+Left 4 Dead 2|left4dead2
+Back 4 Blood|Back4Blood
+Deep Rock Galactic|FSD-Win64-Shipping
+Borderlands 2|Borderlands2
+Borderlands 3|Borderlands3
+DOOM Eternal|DOOMEternalx64vk
+DOOM: The Dark Ages|DOOMTheDarkAges
+Metro Exodus|MetroExodus
+Far Cry 5|FarCry5
+Far Cry 6|FarCry6
+PAYDAY 2|payday2_win32_release,payday2_win32_release_vr
+PAYDAY 3|PAYDAY3Client-Win64-Shipping
+World of Warships|WorldOfWarships
+# Role-playing and adventure
+Baldur’s Gate 3|bg3,bg3_dx11
+Fallout 4|Fallout4
+Fallout 76|Fallout76
+Fallout: New Vegas|FalloutNV
+Dark Souls III|DarkSoulsIII
+Sekiro|sekiro
+Armored Core VI|armoredcore6
+Black Myth: Wukong|b1-Win64-Shipping
+Lies of P|LOP-Win64-Shipping
+Monster Hunter: World|MonsterHunterWorld
+Monster Hunter Rise|MonsterHunterRise
+Monster Hunter Wilds|MonsterHunterWilds
+Horizon Zero Dawn|HorizonZeroDawn,HorizonZeroDawnRemastered
+Horizon Forbidden West|HorizonForbiddenWest
+Ghost of Tsushima|GhostOfTsushima
+God of War|GoW
+God of War Ragnarök|GoWR
+Days Gone|DaysGone
+The Last of Us Part I|tlou-i
+The Last of Us Part II|tlou-ii
+Marvel’s Spider-Man 2|Spider-Man2
+Resident Evil 4|re4
+Resident Evil Village|re8
+Final Fantasy XIV|ffxiv,ffxiv_dx11
+Guild Wars 2|Gw2,Gw2-64
+# Survival, co-op and exploration
+Valheim|valheim
+Subnautica|Subnautica
+Subnautica: Below Zero|SubnauticaZero
+Terraria|Terraria
+Raft|Raft
+The Forest|TheForest,TheForestVR
+Sons of the Forest|SonsOfTheForest
+7 Days to Die|7DaysToDie
+V Rising|VRising
+Palworld|Palworld-Win64-Shipping,Palworld-WinGDK-Shipping
+Satisfactory|FactoryGame-Win64-Shipping,FactoryGameSteam-Win64-Shipping,FactoryGameEGS-Win64-Shipping
+Grounded|Maine-Win64-Shipping
+Project Zomboid|ProjectZomboid32,ProjectZomboid64
+Lethal Company|Lethal Company
+Phasmophobia|Phasmophobia
+Among Us|Among Us
+Content Warning|Content Warning
+It Takes Two|ItTakesTwo
+Split Fiction|SplitFiction
+No Man’s Sky|NMS
+# Indie games and platformers
+Stardew Valley|Stardew Valley
+Hades|Hades
+Hades II|Hades2
+Hollow Knight|hollow_knight
+Hollow Knight: Silksong|Hollow Knight Silksong
+Balatro|Balatro
+Cuphead|Cuphead
+Dead Cells|deadcells
+Celeste|Celeste
+Undertale|UNDERTALE
+Slay the Spire|SlayTheSpire
+Vampire Survivors|VampireSurvivors
+Risk of Rain 2|Risk of Rain 2
+Outer Wilds|OuterWilds
+Portal 2|portal2
+# Strategy, simulation, racing and sports
+Age of Empires II: DE|AoE2DE_s
+Age of Empires IV|RelicCardinal
+Civilization VI|CivilizationVI,CivilizationVI_DX12
+Hearts of Iron IV|hoi4
+Stellaris|stellaris
+Factorio|factorio
+Frostpunk|Frostpunk
+The Sims 4|TS4,TS4_x64,TS4_DX9_x64
+Euro Truck Simulator 2|eurotrucks2
+American Truck Simulator|amtrucks
+BeamNG.drive|BeamNG.drive.x64
+SnowRunner|SnowRunner
+Trackmania|Trackmania
+EA Sports FC 26|FC26
+Tekken 8|Polaris-Win64-Shipping

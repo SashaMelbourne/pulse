@@ -219,7 +219,7 @@ namespace Pulse {
    }
    Rule(24,h-57,w-48,B(dim?"565759":"B6B6B3"));
    var link=hover=="item:github"?fg:sub;
-   Txt("Pulse 1.4.0",28,h-29,17,sub,Font);
+   Txt("Pulse 1.4.1",28,h-29,17,sub,Font);
    Txt("Sasha Kovalev   ·   GitHub",w-54,h-29,18,link,Medium,2);
    Txt("\ue8a7",w-34,h-29,16,link,Icons,1);
    Register("item:github",x+(w-310)*factor,y+(h-53)*factor,299*factor,47*factor,null);

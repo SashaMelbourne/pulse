@@ -2,9 +2,11 @@
 
 Игровой монитор для второго экрана на Windows 11 x64. Показывает температуры CPU и GPU, загрузку, видеопамять, FPS и 1% low. Когда запускаешь игру, Pulse сам начинает вести локальный журнал.
 
-**[Скачать MSI](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.0/Pulse-1.4.0-setup-win-x64.msi)**　·　**[Portable ZIP](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.0/Pulse-1.4.0-portable-win-x64.zip)**　·　[Видео · 43 с](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.0/Pulse-1.4.0.mp4)　·　[Все 16 видов](docs/README.md)
+**[Скачать MSI](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.1/Pulse-1.4.1-setup-win-x64.msi)**　·　**[Portable ZIP](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.1/Pulse-1.4.1-portable-win-x64.zip)**　·　[Видео · 43 с](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.1/Pulse-overview.mp4)　·　[Все 16 видов](docs/README.md)
 
-[![Pulse на рабочем столе Windows](docs/preview.webp)](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.0/Pulse-1.4.0.mp4)
+[![Pulse на рабочем столе Windows](docs/preview.webp)](https://github.com/SashaMelbourne/pulse/releases/download/v1.4.1/Pulse-overview.mp4)
+
+[100 новых игр](GameCatalog.txt) · Автоматическое распознавание работает офлайн.
 
 ### Первый запуск
 

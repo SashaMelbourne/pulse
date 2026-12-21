@@ -33,9 +33,35 @@ namespace Pulse {
   readonly HashSet<string> byWindows=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   readonly Dictionary<uint,string> previous=new Dictionary<uint,string>();
   readonly Dictionary<uint,string> titles=new Dictionary<uint,string>();
-  static readonly Regex skip=new Regex(@"launcher|crash|helper|bootstrap|anticheat|easyanti|reporter|overlay|unins|updater|setup|redist|service|server|_be\.|_eac|eac_eos|eosoverlay|battleye|battle\.net|wallpaper|benchmark|webview|diagnostic|prereq|browser|unitycrash|cef|subprocess|bugreport|^start_|^steam|^epicgames|^inputs?ervice|editor|^vrmonitor|^vrcompositor|^vrwebhelper|streaming|^python|^cmd\.|^conhost\.|^rundll32\.|^pulse(\.|$)|^node\.|^powershell\.|^javaw?\.|^msedge|^error|^unrealcef|^splash",RegexOptions.IgnoreCase|RegexOptions.Compiled);
+  static readonly Regex skip=new Regex(@"launcher|installer|modmanager|crash|helper|bootstrap|anticheat|easyanti|reporter|overlay|unins|updater|setup|redist|service|server|_be\.|_eac|eac_eos|eosoverlay|battleye|battle\.net|wallpaper|benchmark|webview|diagnostic|prereq|browser|unitycrash|cef|subprocess|bugreport|^start_|^steam|^epicgames|^inputs?ervice|editor|^vrmonitor|^vrcompositor|^vrwebhelper|streaming|^python|^cmd\.|^conhost\.|^rundll32\.|^pulse(\.|$)|^node\.|^powershell\.|^javaw?\.|^msedge|^error|^unrealcef|^splash",RegexOptions.IgnoreCase|RegexOptions.Compiled);
   static readonly Regex dirs=new Regex(@"\\(?:steamapps\\common|epic games|epic|gog games|xboxgames|riot games|ubisoft game launcher\\games|ea games|battle\.net\\games|games)\\([^\\]+)\\",RegexOptions.IgnoreCase|RegexOptions.Compiled);
-  public GameScan(){
+  // A single lookup for a known process. Read the path only for ambiguous names.
+  static bool NeedsPath(string file){
+   return file.Equals("bg3.exe",StringComparison.OrdinalIgnoreCase)||
+    file.Equals("monsterhunterwilds.exe",StringComparison.OrdinalIgnoreCase);
+  }
+  readonly Dictionary<string,string> overrides=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+  internal static IEnumerable<KeyValuePair<string,string>> Catalog(){
+   using(var stream=typeof(GameScan).Assembly.GetManifestResourceStream("Pulse.GameCatalog")){
+    if(stream==null)throw new InvalidDataException("GameCatalog.txt");
+    using(var reader=new StreamReader(stream,Encoding.UTF8)){
+     string row;
+     while((row=reader.ReadLine())!=null){
+      if(row.Length==0||row[0]=='#')continue;
+      var pair=row.Split('|');
+      if(pair.Length!=2||pair[0].Trim().Length==0)throw new InvalidDataException(row);
+      foreach(var alias in pair[1].Split(',')){
+       var file=alias.Trim()+".exe";
+       if(file.Length==4||skip.IsMatch(file)||file.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+        throw new InvalidDataException(row);
+       yield return new KeyValuePair<string,string>(file,pair[0].Trim());
+      }
+     }
+    }
+   }
+  }
+  public GameScan():this(null){}
+  internal GameScan(string[] userRules){
    string maps=@"FortniteClient-Win64-Shipping=Fortnite
 cod=Call of Duty
 cod22-cod=Call of Duty
@@ -93,20 +119,33 @@ genshinimpact=Genshin Impact
 ArcRaiders=ARC Raiders
 PioneerGame=ARC Raiders";
    foreach(var line in maps.Split('\n'))Map(line);
-   try{string f=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.txt");if(!File.Exists(f))File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.example.txt"),f,false);foreach(var line in File.ReadAllLines(f))Map(line);}catch{}
+   foreach(var pair in Catalog())known.Add(pair.Key,pair.Value);
+   if(userRules!=null){foreach(string line in userRules)Map(line,true);return;}
+   try{string f=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.txt");if(!File.Exists(f))File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.example.txt"),f,false);foreach(var line in File.ReadAllLines(f))Map(line,true);}catch{}
    try{using(var keys=Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children")){
     if(keys!=null)foreach(string n in keys.GetSubKeyNames())using(var key=keys.OpenSubKey(n)){
      if(key!=null){var p=key.GetValue("MatchedExeFullPath") as string;if(!String.IsNullOrEmpty(p))byWindows.Add(p);}
     }
    }}catch{}
   }
-  void Map(string s){
+  void Map(string s,bool custom=false){
    int i=s.IndexOf('=');if(i<=0||s.TrimStart().StartsWith("#"))return;
    var k=s.Substring(0,i).Trim();if(!k.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))k+=".exe";
-   known[k]=s.Substring(i+1).Trim();
+   var target=custom?overrides:known;target[k]=s.Substring(i+1).Trim();
   }
   public string Match(string file,string path){
-   string result;if(known.TryGetValue(file,out result))return result;
+   string result;
+   if(overrides.TryGetValue(file,out result))return result;
+   if(known.TryGetValue(file,out result)){
+    if(!String.IsNullOrEmpty(path)&&NeedsPath(file)){
+     string dir=path.Replace('/','\\');
+     if(file.Equals("bg3.exe",StringComparison.OrdinalIgnoreCase)&&
+       dir.IndexOf(@"\Battle Grounds III\",StringComparison.OrdinalIgnoreCase)>=0)return "Battle Grounds III";
+     if(file.Equals("MonsterHunterWilds.exe",StringComparison.OrdinalIgnoreCase)&&
+       dir.IndexOf("MonsterHunterWildsBenchmark",StringComparison.OrdinalIgnoreCase)>=0)return "";
+    }
+    return result;
+   }
    if(skip.IsMatch(file))return "";
    if(file.EndsWith("-Win64-Shipping.exe",StringComparison.OrdinalIgnoreCase)||file.EndsWith("-WinGDK-Shipping.exe",StringComparison.OrdinalIgnoreCase))return file.Substring(0,file.LastIndexOf("-Win",StringComparison.OrdinalIgnoreCase));
    if(String.IsNullOrEmpty(path))return "";
@@ -128,7 +167,8 @@ PioneerGame=ARC Raiders";
      seen.Add(e.id);
      if(!previous.TryGetValue(e.id,out old)||old!=e.exe){
       previous[e.id]=e.exe;
-      if(!known.TryGetValue(e.exe,out title))title=skip.IsMatch(e.exe)?"":Match(e.exe,Locate(e.id));
+      if(!overrides.TryGetValue(e.exe,out title)&&(NeedsPath(e.exe)||!known.TryGetValue(e.exe,out title)))
+       title=skip.IsMatch(e.exe)?"":Match(e.exe,Locate(e.id));
       titles[e.id]=title;
      }
      if(titles.TryGetValue(e.id,out title)&&!String.IsNullOrWhiteSpace(title))list.Add(new Game(e.id,title,e.exe));
