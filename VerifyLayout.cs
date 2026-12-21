@@ -238,6 +238,17 @@ namespace Pulse{
    if(!catVisible)throw new Exception("cat missing after menu");
   }
   internal static void TestCharts(){
+   // The shortest single-column strip has 224 design units per reading.
+   // Leave at least two dot pitches clear, even between row-count changes.
+   foreach(bool vertical in new[]{true,false}){
+    for(double height=vertical?224:237.5;height<=420;height+=.5){
+     var cell=new CellMetrics(height,vertical);
+     double gap=height-38-cell.Rows*ChartHistory.Step-(cell.Center+3.5*cell.Pitch);
+     if(gap<2*ChartHistory.Step||cell.Rows<6||cell.Rows>18)
+      throw new Exception("display clearance at "+height+" vertical="+vertical);
+    }
+   }
+   Console.WriteLine("PASS chart clearance from compact sidebar to full portrait");
    var h=new History();
    var t=new ChartHistory();
    DateTime end=new DateTime(2026,1,2,12,30,0,DateTimeKind.Utc);

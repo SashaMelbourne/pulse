@@ -6,6 +6,21 @@ using System.Windows.Media.Animation;
 namespace Pulse {
  internal sealed partial class PanelView {
   RotateTransform pointer;
+  TranslateTransform periodLight;
+  static double PeriodOffset(int period){return (period-1)*20;}
+  public void NextPeriod(){
+   Period=(Period+1)%Range.Length;
+   if(periodLight==null)return;
+   double start=periodLight.X,end=PeriodOffset(Period);
+   periodLight.BeginAnimation(TranslateTransform.XProperty,null);
+   periodLight.X=end;
+   if(Compact||!SystemParameters.ClientAreaAnimation)return;
+   var slide=new DoubleAnimation(start,end,TimeSpan.FromMilliseconds(155)){
+    EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop
+   };
+   Timeline.SetDesiredFrameRate(slide,60);
+   periodLight.BeginAnimation(TranslateTransform.XProperty,slide);
+  }
   Point grab,dialCenter;
   bool draggingDial,angularDrag,verticalDrag;
   double startAngle,lastBearing,trackingAngle;
@@ -59,7 +74,8 @@ namespace Pulse {
    }else trackingAngle=startAngle+(verticalDrag?-d.Y:d.X)*50/26;
    trackingAngle=Math.Max(-75,Math.Min(75,trackingAngle));
    pointer.Angle=trackingAngle;
-   SelectedStop=(int)Math.Round((trackingAngle+75)/50,MidpointRounding.AwayFromZero);
+   int nearest=(int)Math.Round((trackingAngle+75)/50,MidpointRounding.AwayFromZero);
+   if(nearest!=SelectedStop){SelectedStop=nearest;InvalidateVisual();}
   }
   protected override void OnMouseWheel(MouseWheelEventArgs e){
    var t=Hit(e.GetPosition(this));

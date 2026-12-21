@@ -36,6 +36,26 @@ namespace Pulse {
    brush.Freeze();return brush;
   }
   void Round(double x,double y,double r,Brush brush){dc.DrawEllipse(brush,null,new Point(x,y),r,r);}
+  static readonly Brush amber=B("FF752E");
+  static Pen ControlPen(Brush color){
+   var pen=new Pen(color,2.35){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+   pen.Freeze();return pen;
+  }
+  static readonly Geometry historyIcon=Stroke("M -11,-2 A 11,11 0 1 1 -9.3,5.9 M -11,-8 V -2 H -5 M 0,-6 V 0 L 4.5,2.5");
+  void PeriodLabel(double cx,double y){
+   var label=new FormattedText(Lang.T("За ")+Range[Period]/60+Lang.T(" мин"),uiCulture,
+     FlowDirection.LeftToRight,Font,24,metal,1.0);
+   const double icon=22,gap=15;
+   double start=cx-(icon+gap+label.Width)/2;
+   dc.PushTransform(new TranslateTransform(start+icon/2,y));
+   dc.DrawGeometry(null,ControlPen(metal),historyIcon);dc.Pop();
+   dc.DrawText(label,new Point(start+icon+gap,y-1-label.Height/2));
+  }
+  void Lens(double cx,double cy,double width,bool on){
+   Box(cx-width/2-1,cy-1.6,width+2,4.7,B(Night?"38FFFFFF":"BFFFFFFF"),2.35);
+   Box(cx-width/2-1,cy-2.25,width+2,4.5,B(Night?"121315":"8C8B86"),2.25);
+   if(on)Box(cx-width/2,cy-1.55,width,3.1,amber,1.55);
+  }
   // Two individual keycaps and a freestanding rotary control.
   void Keys(double cx,double cy,double factor){
    double ox=cx-720*factor;
@@ -45,14 +65,16 @@ namespace Pulse {
     double x=i==0?364:824;
     double y=Keycap(x,252,id);
     if(i==0){
-     Txt("\ue81c",x+70,y,25,metal,Icons,1);
-     Txt(Lang.T("За ")+Range[Period]/60+Lang.T(" мин"),x+150,y-1,24,metal,Font,1);
+     PeriodLabel(x+126,y);
+     for(int j=-1;j<=1;j++)Lens(x+126+j*20,y+30,13,false);
+     if(periodLight==null)periodLight=new TranslateTransform(PeriodOffset(Period),0);
+     dc.PushTransform(periodLight);
+     Box(x+119.5,y+28.45,13,3.1,amber,1.55);
+     dc.Pop();
     }else{
-     Txt("\ue712",x+126,y,41,metal,Icons,1);
-     if(UpdateAvailable)Round(x+218,y-15,5.5,B("F57830"));
-    }
-    if(i==0||MenuOpen){
-     Box(x+112,y+30,28,4,B("A6A7A0"),2);Box(x+113,y+31,26,2.7,B("FA792B"),1.4);
+     for(int j=-1;j<=1;j++)Dot(x+126+j*13,y,3.35,metal);
+     Lens(x+126,y+30,25,MenuOpen);
+     if(UpdateAvailable)Round(x+218,y-15,5.5,amber);
     }
     Register(id,ox+x*factor,cy-46*factor,252*factor,92*factor,i==0?
      Lang.T("История за 1, 5 или 15 мин. Обновление каждую секунду  ·  T"):Lang.T("Меню и настройки  ·  Esc"));
@@ -84,7 +106,8 @@ namespace Pulse {
   void Dial(){
    bool warm=Palette==2,pressed=!MenuOpen&&down=="palette";
    var rim=Night?blackRim:brightRim;
-   double x=720,k=pressed?-.5:-3.5,r=42;
+   const double x=720,axis=-3.5,r=42;
+   double k=pressed?axis+3:axis;
    for(int i=0;i<7;i++)
     dc.DrawEllipse(B(Night?"19000000":"0A130F09"),null,new Point(x+1,8-i*.33),r+9-i*1.35,r+7-i);
    Round(x,4,r+1.6,B("473A3530"));
@@ -102,13 +125,15 @@ namespace Pulse {
    if(!MenuOpen&&hover=="palette")Round(x,k,r-2,pressed?B("0D000000"):B("3AFFFFFF"));
    if(pointer==null)pointer=new RotateTransform(StopAngle(Palette));
    dc.PushTransform(new TranslateTransform(x,k));dc.PushTransform(pointer);
-   Box(-2.2,-r+4.4,4.4,16.3,B("5B726961"),2);
-   Box(-1.7,-r+5,3.4,15.3,B("F5732A"),1.7);
+   Box(-2.55,-r+4.2,5.1,17.1,B(Night?"27282B":"9F9F9C"),2.55);
+   Box(-1.85,-r+5,3.7,15.4,amber,1.85);
    dc.Pop();dc.Pop();
    for(int i=0;i<4;i++){
     double a=StopAngle(i)*Math.PI/180;
-    double px=x+Math.Sin(a)*53,py=k-Math.Cos(a)*53;
-    Dot(px,py+.7,2.1,B(Night?"A0000000":"70FFFFFF"));Dot(px,py,2,i==Palette?metal:B(Night?"717274":"A4A59F"));
+    double px=x+Math.Sin(a)*53,py=axis-Math.Cos(a)*53;
+    Dot(px,py+.75,2.85,B(Night?"35FFFFFF":"BEFFFFFF"));
+    Dot(px,py,2.85,B(Night?"131416":"999995"));
+    Dot(px,py,2.25,i==(draggingDial?SelectedStop:Palette)?amber:B(Night?"626367":"B6B6B1"));
    }
   }
 
@@ -137,15 +162,14 @@ namespace Pulse {
   void WindowButtons(double start,double cy,double step){
    string[] items={"layout","full","min","close"};
    string[] guide={Vertical?Lang.T("Горизонтальный вид  ·  V"):Lang.T("Вертикальный вид  ·  V"),Lang.T("Во весь экран  ·  F11"),Lang.T("Свернуть"),Lang.T("Закрыть  ·  Alt+F4")};
-   var pen=new Pen(B(Night?"D2D3D5":"464744"),2.35){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
-   pen.Freeze();
+   var pen=ControlPen(B(Night?"D2D3D5":"464744"));
    for(int i=0;i<4;i++){
     double px=start+step*i;
     if(hover==items[i])Round(px,cy,Vertical?26:30,i==3?B(Night?"AA3829":"FF8353"):B(Night?"424448":"F6F6F3"));
     dc.PushTransform(new TranslateTransform(px,cy));
     if(i==0){
      if(Vertical)dc.PushTransform(new RotateTransform(90));
-     dc.DrawRoundedRectangle(null,pen,new Rect(-10,-2,16,11),1.6,1.6);
+     dc.DrawRoundedRectangle(null,pen,new Rect(-10,-.5,16,10.5),1.6,1.6);
      dc.DrawGeometry(null,pen,RotatePath);
      if(Vertical)dc.Pop();
     }else if(i==1)dc.DrawGeometry(null,pen,Fullscreen?RestorePath:ExpandPath);
@@ -156,10 +180,14 @@ namespace Pulse {
    }
   }
   static Geometry Stroke(string data){var g=Geometry.Parse(data);g.Freeze();return g;}
-  static readonly Geometry RotatePath=Stroke("M -5,-8 L 4,-8 Q 11,-8 11,-1 M -1,-12 L -5,-8 L -1,-4");
+  static readonly Geometry RotatePath=Stroke("M -6,-8 L 4,-8 Q 11,-8 11,-1 M -2.5,-11.5 L -6,-8 L -2.5,-4.5");
   static readonly Geometry ExpandPath=Stroke("M -9,9 L 9,-9 M -9,0 L -9,9 L 0,9 M 0,-9 L 9,-9 L 9,0");
   static readonly Geometry RestorePath=Stroke("M -10,10 L -3,3 M -10,3 L -3,3 L -3,10 M 10,-10 L 3,-3 M 10,-3 L 3,-3 L 3,-10");
   static readonly Geometry ClosePath=Stroke("M -8.5,-8.5 L 8.5,8.5 M -8.5,8.5 L 8.5,-8.5");
+  void MenuHighlight(double x,double cy,double width,double height,Brush fill){
+   Box(x,cy-height/2,width,height,fill,12);
+   Box(x+5.5,cy-9,3,18,amber,1.5);
+  }
   // All layouts share command order, labels, icons, keyboard hints and hit bounds.
   void Menu(){
    string[] ids={"compact","layout","palette","night","status","logs","monitor","pin","save","period","full","min","close"};
@@ -191,7 +219,7 @@ namespace Pulse {
    dc.PushTransform(new MatrixTransform(factor,0,0,factor,x,y));
    bool dim=Night||(Compact&&Palette==0);
    Brush bg=dim?B("28292B"):shell,fg=dim?B("ECEDEF"):metal;
-   Brush sub=dim?B("B8BABF"):B("61625D"),over=dim?B("414245"):key;
+   Brush sub=dim?B("B8BABF"):B("61625D"),over=dim?B("3C3D40"):B("82FFFFFF");
    Box(-4,0,w+8,h+9,B("22000000"),26);Box(0,4,w,h,B("40000000"),23);
    Box(0,0,w,h,bg,23,B(dim?"565759":"FFFFFF"),1.1);
    if(split){
@@ -212,12 +240,12 @@ namespace Pulse {
       string id="item:lang"+n;
       if(hover==id||Lang.Index==n)Box(px,ty-21,slot-5,42,over,11);
       Txt(labels[n],px+slot/2-2.5,ty-1,20,Lang.Index==n?fg:sub,Medium,1);
-      if(Lang.Index==n)Box(px+slot/2-12,ty+16,19,2.5,B("F57830"),1);
+      if(Lang.Index==n)Box(px+slot/2-12,ty+16,19,2.5,amber,1);
       Register(id,x+px*factor,y+(ty-24)*factor,(slot-5)*factor,48*factor,null);
      }
      continue;
     }
-    if(hover=="item:"+ids[i])Box(sx+9,ty-26,col-18,52,over,12);
+    if(hover=="item:"+ids[i])MenuHighlight(sx+9,ty,col-18,50,over);
     Txt(glyph[i],sx+39,ty,21,fg,Icons,1);
     Txt(names[i],sx+72,ty-1,22,fg,Font,0,col-150);
     Txt(shortcut[i],sx+col-32,ty-1,20,sub,Font,2);
@@ -225,9 +253,9 @@ namespace Pulse {
    }
    // The wide compact menu has room for this shortcut in its footer.
    double ux=split?col-160:9,uy=split?h-29:38+step*Array.IndexOf(order,14),uw=split?320:col-18;
-   if(hover=="item:updates")Box(ux,uy-(split?22:26),uw,split?44:52,over,12);
+   if(hover=="item:updates")MenuHighlight(ux,uy,uw,split?44:50,over);
    Txt("\ue895",ux+30,uy,split?18:21,fg,Icons,1);
-   if(UpdateAvailable)Round(ux+42,uy-10,4.6,B("F57830"));
+   if(UpdateAvailable)Round(ux+42,uy-10,4.6,amber);
    Txt(Lang.T(UpdateAvailable?"Доступно обновление":"Обновления"),ux+63,uy-1,split?18:22,fg,Font,0,uw-108);
    Txt("U",ux+uw-23,uy-1,split?17:20,sub,Font,2);
    Register("item:updates",x+ux*factor,y+(uy-(split?23:27))*factor,uw*factor,(split?46:54)*factor,null);

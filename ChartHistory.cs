@@ -132,13 +132,17 @@ namespace Pulse {
     int h=DotCount(timeline.Value(inspected,idx),cap,rows);
     if(h>0){
      Brush mark=Palette==1?ink:accent;
-     for(int j=0;j<rows;j++){
-      double cy=step*(rows-j-.5);
-      Dot(cx,cy,2.7,glass);
-      if(j<h)Dot(cx,cy,j==h-1?3.2:2.1,mark);
-      if(j==h-1)Dot(cx,cy,1.3,glass);
-     }
-     Box(cx-5.5,rows*step+1.6,11,2.8,mark,1.4);
+     // Keep the high end of a compressed FPS interval visible. Only
+     // the chart under the pointer gets a filled cursor and index mark.
+     if(idx==focusChart){
+      for(int j=0;j<h-1;j++){
+       double cy=step*(rows-j-.5);
+       Dot(cx,cy,2.6,glass);Dot(cx,cy,2.1,mark);
+      }
+      Box(cx-5.5,rows*step+1.6,11,2.8,mark,1.4);
+     }else if(Palette==1)Box(cx-3.5,rows*step+1.75,7,2.5,mark,1.25);
+     double top=step*(rows-h+.5);
+     Dot(cx,top,4.7,glass);Dot(cx,top,3.55,mark);Dot(cx,top,1.45,glass);
     }
    }
    dc.Pop();
@@ -149,11 +153,11 @@ namespace Pulse {
    string unit=i<2?" °C":i==2?(ram?Lang.T(" ГиБ"):" FPS"):" %";
    string text=double.IsNaN(value)?"—":F(value,ram?1:0)+unit;
    if(i==2&&focusChart==2&&Period>0&&!ram)text=Lang.T("Мин.  ")+text;
-   Txt(text,x+1,y,17.5,double.IsNaN(value)?muted:ink,Medium);
+   Txt(text,x+1,y,CaptionSize,double.IsNaN(value)?muted:ink,Medium);
    if(i==focusChart){
     string time=inspected.At.ToLocalTime().ToString("HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);
-    double width=Txt(time,x+360,y,18.5,ink,TimerFont,2);
-    Txt("\ue823",x+343-width,y,16,muted,Icons,1);
+    double width=Txt(time,x+360,y,CaptionSize+1,ink,TimerFont,2);
+    Txt("\ue823",x+343-width,y,17,Palette==1?ink:accent,Icons,1);
    }
   }
  }

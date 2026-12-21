@@ -199,7 +199,7 @@ namespace Pulse {
      case "close":Close();return;
      case "min":WindowState=WindowState.Minimized;break;
      case "drag":if(!panel.Fullscreen&&Mouse.LeftButton==MouseButtonState.Pressed)BeginMove();break;
-     case "period":panel.Period=(panel.Period+1)%3;Notify(Lang.T("График за ")+(panel.Range[panel.Period]/60)+Lang.T(" мин. Обновление каждую секунду"));SavePrefs();break;
+     case "period":panel.NextPeriod();Notify(Lang.T("График за ")+(panel.Range[panel.Period]/60)+Lang.T(" мин. Обновление каждую секунду"));SavePrefs();break;
      case "night":case "palette":case "previous":case "dial":
       int direction=id=="palette"?1:id=="previous"?-1:0;
       panel.SetTheme(id=="night"?(panel.Palette==3?0:3):id=="dial"?panel.SelectedStop:(panel.Palette+4+direction)%4,direction);
