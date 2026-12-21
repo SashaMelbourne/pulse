@@ -1,4 +1,4 @@
-Pulse 1.5.0  ·  作者 Sasha Kovalev
+Pulse 1.5.1  ·  作者 Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 开始使用
@@ -36,7 +36,8 @@ Pulse Sensors 支持 Intel 和 AMD 锐龙（Ryzen）处理器。如果升级后�
 按 V 切换横向与纵向布局，按 B 切换紧凑模式。
 按 C 切换四种主题，按 D 切换浅色与深色主题，按 T 切换图表时间范围。
 按 M 移至另一台显示器，按 P 将窗口置顶，按 F11 切换全屏。
-按 I 查看指标与事件，按 F8 保存截图，按 L 打开日志文件夹。
+按 I 查看指标与事件，按 F8 将截图保存到 Screenshots，按 L 打开 Logs 文件夹。
+切换语言不会改变这两个文件夹的名称。旧版本的文件仍保留在原文件夹中。
 点击菜单底部的作者姓名，可打开 GitHub 项目页面。
 
 工作模式

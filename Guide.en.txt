@@ -1,4 +1,4 @@
-Pulse 1.5.0  ·  Sasha Kovalev
+Pulse 1.5.1  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -40,7 +40,9 @@ J cycles languages. The first launch follows Windows, with English as fallback.
 V switches between landscape and portrait. B toggles compact mode.
 C cycles four themes. D toggles light and dark. T changes graph history.
 M moves to the next display. P pins the window. F11 toggles full screen.
-I opens metrics and events. F8 saves a snapshot. L opens the logs.
+I opens metrics and events. F8 saves a snapshot in Screenshots. L opens Logs.
+These folder names stay the same in all languages. Files from older versions
+remain in their original folders.
 Click the author name in the menu to open the project on GitHub.
 
 WORK APPS

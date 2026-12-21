@@ -28,15 +28,6 @@ internal static class Lang {
   if(ru.StartsWith("Служба ",StringComparison.Ordinal))return T("Служба ",i)+ru.Substring(7);
   return ru;
  }
- // Resolve existing folders before selecting a default. Switching the UI must not split a log.
- public static string Folder(string name){
-  var root=AppDomain.CurrentDomain.BaseDirectory;
-  for(int n=0;n<3;n++){
-   var path=Path.Combine(root,T(name,n));
-   if(Directory.Exists(path))return path;
-  }
-  return Path.Combine(root,T(name));
- }
  static readonly Dictionary<string,string[]> Catalog=new Dictionary<string,string[]>(StringComparer.Ordinal){
   {"Пауза",new[]{"Paused","已暂停"}},
   {"1% по времени",new[]{"1% by time","按帧时间算的 1%"}},
@@ -150,7 +141,6 @@ internal static class Lang {
   {"Последнее предупреждение    ",new[]{"Last warning    ","最近一次警告    "}},
   {"Пустые поля CSV означают, что показания недоступны. Учитывается только время наблюдения.",new[]{"Empty CSV fields indicate unavailable readings. Only the monitored period is included.","CSV 中的空白字段表示无可用数据。仅统计监测期间的数据。"}},
   {"Запись завершена",new[]{"Recording finished","记录结束"}},
-  {"Логи",new[]{"Logs","日志"}},
   {"Нет списка игр",new[]{"Game list unavailable","无法获取游戏列表"}},
   {"Сбой записи другого лога",new[]{"Another log failed","其他日志写入失败"}},
   {"Ошибка CSV",new[]{"CSV error","CSV 写入错误"}},
@@ -255,8 +245,7 @@ internal static class Lang {
   {"Обычный режим окна",new[]{"Normal window","已取消置顶"}},
   {"График за ",new[]{"History · ","历史曲线 · "}},
   {" мин. Обновление каждую секунду",new[]{" min. Updates every second"," 分钟。每秒更新"}},
-  {"Снимки",new[]{"Screenshots","截图"}},
-  {"Снимок в папке «Снимки»",new[]{"Snapshot saved","截图已保存"}},
+  {"Снимок сохранён в Screenshots",new[]{"Snapshot saved to Screenshots","截图已保存到 Screenshots"}},
   {"Не удалось сохранить снимок",new[]{"Could not save snapshot","无法保存截图"}},
   {"Действие недоступно",new[]{"Action unavailable","操作不可用"}},
   {"Проверка PawnIO не пройдена.",new[]{"PawnIO verification failed.","PawnIO 验证失败。"}},

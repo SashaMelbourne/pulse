@@ -20,7 +20,7 @@ using Rectangle=System.Drawing.Rectangle;
 [assembly:AssemblyDescription("https://github.com/SashaMelbourne/pulse")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Pulse")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.5.1.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Pulse {
  internal sealed partial class MainWindow:Window {
@@ -199,9 +199,9 @@ namespace Pulse {
       panel.SetTheme(id=="night"?(panel.Palette==3?0:3):id=="dial"?panel.SelectedStop:(panel.Palette+4+direction)%4,direction);
       panel.Logo=panel.DarkLogo?darkBadge:whiteBadge;ApplyBackdrop();SavePrefs();break;
      case "save":
-      string dir=Lang.Folder("Снимки");Directory.CreateDirectory(dir);
+      string dir=PanelView.SnapshotDirectory;Directory.CreateDirectory(dir);
       panel.InvalidateVisual();Dispatcher.BeginInvoke(new Action(delegate{
-       try{panel.SaveSnapshot(dir,DateTime.Now);Notify(Lang.T("Снимок в папке «Снимки»"));}
+       try{panel.SaveSnapshot(dir,DateTime.Now);Notify(Lang.T("Снимок сохранён в Screenshots"));}
        catch{Notify(Lang.T("Не удалось сохранить снимок"));}
       }),DispatcherPriority.ApplicationIdle);break;
     }

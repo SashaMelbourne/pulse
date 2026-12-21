@@ -114,6 +114,20 @@ class VerifyRecording {
   Check(images.Length==4&&images.All(p=>File.ReadAllBytes(p)[0]==137),"manual snapshot collision");
   Console.WriteLine("PASS unique snapshots at identical timestamp and preview replacement");
  }
+ static void PathChecks(string root,EventLogFeed events){
+  int saved=Lang.Index;
+  try{for(int i=0;i<3;i++){
+   Lang.Index=i;
+   Check(Path.GetFileName(Recorder.Folder)=="Logs"&&Path.GetFileName(PanelView.SnapshotDirectory)=="Screenshots","fixed directories");
+   string title=new[]{"Моя игра","My Game","游戏"}[i];
+   var game=new Game((uint)(25+i),title,i==2?"游戏.exe":"MyGame.exe");
+   string path;
+   using(var log=new GameLog(game,root,events,S(0))){path=log.FileBase;log.Append(S(1),events);}
+   Check(Path.GetFileName(path).All(c=>c<128)&&File.Exists(path+".csv"),"ASCII filename");
+   Check(File.ReadAllText(path+".txt").Contains(title),"original title in summary");
+  }}finally{Lang.Index=saved;}
+  Console.WriteLine("PASS ASCII paths and original display titles in all languages");
+ }
  static void CatalogChecks(string root,EventLogFeed events){
   var scan=new GameScan(new string[0]);
   var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -223,7 +237,7 @@ class VerifyRecording {
    var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recording-"+Guid.NewGuid().ToString("N"))).FullName;
    using(var feed=new Feed()){
     var events=feed.Events;events.Reset();events.Available=true;
-    CatalogChecks(folder,events);WorkChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
+    PathChecks(Directory.CreateDirectory(Path.Combine(folder,"paths")).FullName,events);CatalogChecks(folder,events);WorkChecks(folder,events);HistoryChecks(events);Logs(folder,events);Coverage(folder,events);Snapshots(folder,feed);
     Check(Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"))==2&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("en-US"))==1&&Lang.Detect(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))==0,"UI culture");
     for(int n=0;n<3;n++){
      Lang.Index=n;events.Reset();events.Available=true;

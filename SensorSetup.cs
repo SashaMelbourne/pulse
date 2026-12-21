@@ -11,7 +11,7 @@ using Microsoft.Win32;
 [assembly:AssemblyTitle("Pulse Sensors")]
 [assembly:AssemblyProduct("Pulse")]
 [assembly:AssemblyCompany("Sasha Kovalev")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.5.1.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 internal static class SensorSetup {

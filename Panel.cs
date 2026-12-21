@@ -294,6 +294,7 @@ namespace Pulse {
    var png=CapturePanel();
    using(var file=File.Create(path))png.Save(file);
   }
+  internal static readonly string SnapshotDirectory=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Screenshots");
   internal void SaveSnapshot(string dir,DateTime at){
    string stem=Path.Combine(dir,"Pulse "+at.ToString("yyyy-MM-dd HH-mm-ss.fff",CultureInfo.InvariantCulture));
    var png=CapturePanel();

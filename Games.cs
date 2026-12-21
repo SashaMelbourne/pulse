@@ -217,9 +217,13 @@ PioneerGame=ARC Raiders";
   static string Q(string text){return "\""+text.Replace("\"","\"\"")+"\"";}
   public GameLog(Game g,string folder,EventLogFeed events,Sample first){
    Game=g;Directory.CreateDirectory(folder);
-   string name=Regex.Replace(g.Name,@"[^\p{L}\d.\-_ ]","_").Trim();
+   // Keep the original display title in the log. Only the filename needs an ASCII label.
+   string source=g.Name;
+   if(Regex.IsMatch(source,@"[^\x00-\x7f]"))source=Path.GetFileNameWithoutExtension(g.File??"");
+   string name=Regex.Replace(source,@"[^a-zA-Z0-9._ -]+","_").Trim(' ','.','_','-');
+   if(name.Length==0)name=g.Work==null?"Game":"App";
    if(name.Length>56)name=name.Substring(0,56);
-   FileBase=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff_")+name+"_"+g.Id);
+   FileBase=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff_",CultureInfo.InvariantCulture)+name+"_"+g.Id.ToString(CultureInfo.InvariantCulture));
    csv=new StreamWriter(new FileStream(FileBase+".csv",FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite),new UTF8Encoding(true));
    if(g.Work!=null)csv.WriteLine(Workloads.Csv(language));
    else csv.WriteLine(Lang.T("Время;FPS;1% low (10 с);Кадр мс;CPU °C;Макс. ядро °C;CPU %;CPU Вт;CPU МГц;GPU °C;GPU %;GPU Вт;GPU МГц;Вентилятор GPU %;VRAM ГиБ;VRAM %;ОЗУ ГиБ;ОЗУ %;Троттлинг GPU;WHEA;Сбросы видеодрайвера;Состояние;Примечание;P1 FPS (10 с);1% по времени кадра FPS (10 с);Макс. кадр мс (10 с);Всего кадров (10 с);Худших кадров (10 с)",language));
@@ -289,7 +293,7 @@ PioneerGame=ARC Raiders";
   public void Dispose(){try{csv.Dispose();}finally{if(count>0)Summarize(Lang.T("Запись завершена",language));}}
  }
  internal sealed class Recorder:IDisposable {
-  public static readonly string Folder=Lang.Folder("Логи");
+  public static readonly string Folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Logs");
   readonly GameScan scan=new GameScan();
   sealed class Session {
    public Game Game;public DateTime Started,RetryAt;

@@ -15,10 +15,10 @@ Expand-Archive -LiteralPath 'lhm.zip' -DestinationPath 'lhm' -Force
 & .\compileSensor.ps1
 & .\build.ps1 -Destination '.\bin'
 Copy-Item 'games.txt' 'bin\games.example.txt' -Force
-Copy-Item 'Как пользоваться.txt' 'bin\Guide.ru.txt' -Force
+Copy-Item 'Guide.ru.txt' 'bin\Guide.ru.txt' -Force
 Copy-Item 'Guide.en.txt','Guide.zh-CN.txt' -Destination 'bin' -Force
 New-Item -ItemType Directory -Force 'bin\Licenses' | Out-Null
-Copy-Item 'Лицензии\Компоненты.txt' 'bin\Licenses\Components.txt' -Force
+Copy-Item 'Licenses\Components.txt' 'bin\Licenses\Components.txt' -Force
 foreach ($name in @('HidSharp','LibreHardwareMonitor-notices','Microsoft.NET','MPL-2.0','PresentMon')) {
-    Copy-Item "Лицензии\$name.txt" 'bin\Licenses' -Force
+    Copy-Item "Licenses\$name.txt" 'bin\Licenses' -Force
 }
