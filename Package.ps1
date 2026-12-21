@@ -4,7 +4,8 @@ Set-Location $PSScriptRoot
 $WixBin=(Resolve-Path $WixBin).Path
 & .\Rebuild.ps1
 & .\Verify.ps1
-$version='1.5.1'
+$version=([xml](Get-Content Installer.wxs -Raw)).Wix.Product.Version
+if ($version -ne [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path bin/Pulse.exe).Path).Version.ToString(3)) {throw 'Installer and app versions differ'}
 $files=@('Pulse.exe','Pulse.Sensor.exe','Guide.ru.txt','Guide.en.txt','Guide.zh-CN.txt','games.example.txt')
 $files+=@('Components','HidSharp','LibreHardwareMonitor-notices','Microsoft.NET','MPL-2.0','PresentMon') | ForEach-Object {"Licenses/$_.txt"}
 $dist=New-Item -ItemType Directory -Force 'dist'

@@ -11,19 +11,9 @@ using Ellipse=System.Windows.Shapes.Ellipse;
 using Microsoft.Win32;
 
 namespace Pulse {
- internal sealed class Diagnostics {
-  static string T(string ru,string en,string zh){return Lang.Index==2?zh:Lang.Index==1?en:ru;}
-  readonly Brush ink,muted,rule,good,warn;
-  readonly Window dialog;
+ internal sealed class Diagnostics:PulseDialog {
   readonly StackPanel rows=new StackPanel();
   readonly ComboBox gpu=new ComboBox();
-  static Brush ColorBrush(string value){
-   var b=(SolidColorBrush)new BrushConverter().ConvertFromString("#"+value);b.Freeze();return b;
-  }
-  TextBlock Text(string text,double size,Brush brush,bool strong=false){
-   return new TextBlock{Text=text,FontSize=size,Foreground=brush,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
-    VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
-  }
   void Row(string name,string result,bool? found,string hint=null){
    var panel=new Grid{Margin=new Thickness(0,10,0,10)};
    panel.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(20)});
@@ -125,35 +115,8 @@ namespace Pulse {
    else Row("Pulse.Sensor.exe",match==false?T("Файл изменён","File changed","文件已更改"):T("Файл недоступен","File unavailable","文件不可用"),false,
     T("Восстанови оба EXE из одного выпуска Pulse.","Restore both EXE files from the same Pulse release.","请从同一版本的 Pulse 恢复两个 EXE 文件。"));
   }
-  Diagnostics(Window owner,bool dark,Sample current,string[] adapters,int selected,Action<int> onSelect){
-   ink=ColorBrush(dark?"ECEDEF":"282928");muted=ColorBrush(dark?"BABBBF":"595B5E");
-   rule=ColorBrush(dark?"47484B":"C7C8C7");good=ColorBrush(dark?"A2E3A7":"287540");warn=ColorBrush(dark?"FFB36C":"994015");
-   string title=T("Диагностика","Diagnostics","诊断");
-   dialog=new Window{Title=title,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
-    WindowStartupLocation=owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner,
-    Width=482,SizeToContent=SizeToContent.Height,Background=ColorBrush(dark?"28292B":"E8E9E8"),Foreground=ink,
-    FontFamily=new FontFamily("Segoe UI"),UseLayoutRounding=true,SnapsToDevicePixels=true};
-   if(owner!=null)dialog.Owner=owner;
-   var monitor=System.Windows.Forms.Screen.FromHandle(owner==null?IntPtr.Zero:new WindowInteropHelper(owner).Handle);
-   var src=owner==null?null:PresentationSource.FromVisual(owner);
-   double scale=src==null||src.CompositionTarget==null?1:src.CompositionTarget.TransformToDevice.M11;
-   dialog.MaxHeight=Math.Max(220,monitor.WorkingArea.Height/scale-22);
-   dialog.Width=Math.Min(dialog.Width,Math.Max(300,monitor.WorkingArea.Width/scale-20));
-   var palette=(ResourceDictionary)XamlReader.Parse(Templates);
-   palette["surface"]=dialog.Background;palette["ink"]=ink;palette["edge"]=rule;
-   palette["fill"]=ColorBrush(dark?"38393C":"F8F9F9");
-   palette["hover"]=ColorBrush(dark?"494A4D":"D9DADA");
-   palette["focus"]=ColorBrush(dark?"FF9855":"BB540F");
-   dialog.Resources=palette;
-   var body=new StackPanel{Margin=new Thickness(23,16,23,10)};
-   var top=new DockPanel{Margin=new Thickness(0,0,0,15)};
-   var close=new Button{Content="\ue8bb",FontFamily=new FontFamily("Segoe Fluent Icons"),FontSize=14,
-    Width=32,Height=32,Foreground=ink,IsCancel=true,ToolTip=Lang.T("Закрыть")+"  ·  Esc",Template=(ControlTemplate)palette["close"]};
-   close.Click+=delegate{dialog.Close();};
-   DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
-   top.Children.Add(Text(title,21,ink,true));
-   top.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){if(!close.IsMouseOver)dialog.DragMove();};
-   body.Children.Add(top);
+  Diagnostics(Window owner,bool dark,Sample current,string[] adapters,int selected,Action<int> onSelect):base(owner,dark,T("Диагностика","Diagnostics","诊断")){
+   var palette=dialog.Resources;
    var caption=new DockPanel();
    var shortcut=Text(T("Выбор видеокарты  ·  G","Select GPU  ·  G","选择显卡  ·  G"),13,muted);
    caption.Children.Add(shortcut);body.Children.Add(caption);
@@ -175,14 +138,85 @@ namespace Pulse {
    body.Children.Add(gpu);
    CheckPlatform();CheckSensors(current);CheckBundle();
    body.Children.Add(rows);
-   var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-   dialog.Content=new Border{BorderBrush=rule,BorderThickness=new Thickness(1),Child=scroll};
   }
   internal static void Show(Window owner,bool dark,Sample current,string[] adapters,int selected,Action<int> onSelect){
    new Diagnostics(owner,dark,current,adapters,selected,onSelect).dialog.ShowDialog();
   }
+ }
+
+ internal abstract class PulseDialog {
+  protected static string T(string ru,string en,string zh){return Lang.Index==2?zh:Lang.Index==1?en:ru;}
+  protected readonly Brush ink,muted,rule,good,warn;
+  protected readonly Window dialog;
+  protected readonly StackPanel body;
+  protected static Brush ColorBrush(string value){
+   var b=(SolidColorBrush)new BrushConverter().ConvertFromString("#"+value);b.Freeze();return b;
+  }
+  protected TextBlock Text(string text,double size,Brush brush,bool strong=false){
+   return new TextBlock{Text=text,FontSize=size,Foreground=brush,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
+    VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
+  }
+  protected PulseDialog(Window owner,bool dark,string title){
+   ink=ColorBrush(dark?"ECEDEF":"282928");muted=ColorBrush(dark?"BABBBF":"595B5E");
+   rule=ColorBrush(dark?"47484B":"C7C8C7");good=ColorBrush(dark?"A2E3A7":"287540");warn=ColorBrush(dark?"FFB36C":"994015");
+
+   dialog=new Window{Title=title,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
+    WindowStartupLocation=owner==null?WindowStartupLocation.CenterScreen:WindowStartupLocation.CenterOwner,
+    Width=482,SizeToContent=SizeToContent.Height,Background=ColorBrush(dark?"28292B":"E8E9E8"),Foreground=ink,
+    FontFamily=new FontFamily("Segoe UI"),UseLayoutRounding=true,SnapsToDevicePixels=true};
+   if(owner!=null)dialog.Owner=owner;
+   var monitor=System.Windows.Forms.Screen.FromHandle(owner==null?IntPtr.Zero:new WindowInteropHelper(owner).Handle);
+   var src=owner==null?null:PresentationSource.FromVisual(owner);
+   double scale=src==null||src.CompositionTarget==null?1:src.CompositionTarget.TransformToDevice.M11;
+   dialog.MaxHeight=Math.Max(220,monitor.WorkingArea.Height/scale-22);
+   dialog.Width=Math.Min(dialog.Width,Math.Max(300,monitor.WorkingArea.Width/scale-20));
+   var palette=(ResourceDictionary)XamlReader.Parse(Templates);
+   palette["surface"]=dialog.Background;palette["ink"]=ink;palette["edge"]=rule;
+   palette["fill"]=ColorBrush(dark?"38393C":"F8F9F9");
+   palette["hover"]=ColorBrush(dark?"494A4D":"D9DADA");
+   palette["focus"]=ColorBrush(dark?"FF9855":"BB540F");
+   dialog.Resources=palette;
+   body=new StackPanel{Margin=new Thickness(23,16,23,10)};
+   var top=new DockPanel{Margin=new Thickness(0,0,0,15)};
+   var close=new Button{Content="\ue8bb",FontFamily=new FontFamily("Segoe Fluent Icons"),FontSize=14,
+    Width=32,Height=32,Foreground=ink,IsCancel=true,ToolTip=Lang.T("Закрыть")+"  ·  Esc",Template=(ControlTemplate)palette["close"]};
+   close.Click+=delegate{dialog.Close();};
+   DockPanel.SetDock(close,Dock.Right);top.Children.Add(close);
+   top.Children.Add(Text(title,21,ink,true));
+   top.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){if(!close.IsMouseOver)dialog.DragMove();};
+   body.Children.Add(top);
+   var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+   dialog.Content=new Border{BorderBrush=rule,BorderThickness=new Thickness(1),Child=scroll};
+  }
   // Only constant control templates are parsed. Adapter names are bound as text.
   const string Templates=@"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <ControlTemplate x:Key='switch' TargetType='CheckBox'>
+   <StackPanel Orientation='Horizontal' Background='Transparent'>
+    <Border x:Name='track' Width='32' Height='18' CornerRadius='9' Margin='0,0,10,0' Background='{DynamicResource hover}' BorderBrush='{DynamicResource edge}' BorderThickness='1'>
+     <Ellipse x:Name='thumb' Fill='{DynamicResource ink}' Width='12' Height='12' Margin='2,0' HorizontalAlignment='Left'/>
+    </Border>
+    <ContentPresenter VerticalAlignment='Center'/>
+   </StackPanel>
+   <ControlTemplate.Triggers>
+    <Trigger Property='IsChecked' Value='True'>
+     <Setter TargetName='track' Property='Background' Value='#F57830'/>
+     <Setter TargetName='track' Property='BorderBrush' Value='#F57830'/>
+     <Setter TargetName='thumb' Property='Fill' Value='#232426'/>
+     <Setter TargetName='thumb' Property='HorizontalAlignment' Value='Right'/>
+    </Trigger>
+    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='track' Property='Opacity' Value='0.8'/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
+  <ControlTemplate x:Key='action' TargetType='Button'>
+   <Border x:Name='surface' Background='{TemplateBinding Background}' CornerRadius='9'>
+    <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='surface' Property='Opacity' Value='0.88'/></Trigger>
+    <Trigger Property='IsPressed' Value='True'><Setter TargetName='surface' Property='Opacity' Value='0.72'/></Trigger>
+    <Trigger Property='IsEnabled' Value='False'><Setter TargetName='surface' Property='Opacity' Value='0.55'/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
   <ControlTemplate x:Key='close' TargetType='Button'>
    <Border x:Name='b' Background='Transparent' CornerRadius='8'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
    <ControlTemplate.Triggers>

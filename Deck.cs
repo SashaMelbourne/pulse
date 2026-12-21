@@ -8,6 +8,7 @@ namespace Pulse {
  internal sealed partial class PanelView {
   public BitmapSource Logo;
   public bool MenuOpen;
+  public bool UpdateAvailable;
   public Point? MenuOrigin;
   // The key and the click are in client DIPs. Keep the menu close to either
   // anchor, then map back once into the instrument's drawing coordinates.
@@ -46,7 +47,10 @@ namespace Pulse {
     if(i==0){
      Txt("\ue81c",x+70,y,25,metal,Icons,1);
      Txt(Lang.T("За ")+Range[Period]/60+Lang.T(" мин"),x+150,y-1,24,metal,Font,1);
-    }else Txt("\ue712",x+126,y,41,metal,Icons,1);
+    }else{
+     Txt("\ue712",x+126,y,41,metal,Icons,1);
+     if(UpdateAvailable)Round(x+218,y-15,5.5,B("F57830"));
+    }
     if(i==0||MenuOpen){
      Box(x+112,y+30,28,4,B("A6A7A0"),2);Box(x+113,y+31,26,2.7,B("FA792B"),1.4);
     }
@@ -165,8 +169,9 @@ namespace Pulse {
     Fullscreen?Lang.T("Выйти из полного экрана"):Lang.T("На весь экран"),Lang.T("Свернуть"),Lang.T("Закрыть")};
    string[] glyph={Compact?"\ue740":"\ue73f","\ue8b4","\ue7a1",Night?"\ue706":"\ue708","\ue946","\ue8b7","\uebc6",Pinned?"\ue77a":"\ue718","\ue722","\ue81c",Fullscreen?"\ue73f":"\ue740","\ue921","\ue8bb"};
    string[] shortcut={"B","V","C","D","I","L","M","P","F8","T","F11","","Alt+F4"};
-   int[] order=Compact?new[]{0,1,9,2,3,4,5,6,7,8,13,10,11,12}:new[]{0,1,2,3,4,5,6,7,8,13};
    bool split=Compact&&!Vertical;
+   int[] order=split?new[]{0,1,9,2,3,4,5,6,7,8,13,10,11,12}:
+    Compact?new[]{0,1,9,2,3,4,5,6,7,8,14,13,10,11,12}:new[]{0,1,2,3,4,5,6,7,8,14,13};
    double col=Vertical?480:450,step=54,rows=split?7:order.Length;
    double w=col*(split?2:1),h=rows*step+78;
    var keyTarget=targets.FindLast(t=>t.Id=="menu");
@@ -197,6 +202,7 @@ namespace Pulse {
     int i=order[row];
     bool second=split&&row>=7;
     double sx=second?col:0,ty=38+step*(second?row-7:row);
+    if(i==14)continue;
     if(i==13){
      Txt("\ue774",sx+39,ty,21,fg,Icons,1);
      string[] labels={"RU","EN","简中"};
@@ -217,6 +223,14 @@ namespace Pulse {
     Txt(shortcut[i],sx+col-32,ty-1,20,sub,Font,2);
     Register("item:"+ids[i],x+(sx+9)*factor,y+(ty-27)*factor,(col-18)*factor,54*factor,null);
    }
+   // The wide compact menu has room for this shortcut in its footer.
+   double ux=split?col-160:9,uy=split?h-29:38+step*Array.IndexOf(order,14),uw=split?320:col-18;
+   if(hover=="item:updates")Box(ux,uy-(split?22:26),uw,split?44:52,over,12);
+   Txt("\ue895",ux+30,uy,split?18:21,fg,Icons,1);
+   if(UpdateAvailable)Round(ux+42,uy-10,4.6,B("F57830"));
+   Txt(Lang.T(UpdateAvailable?"Доступно обновление":"Обновления"),ux+63,uy-1,split?18:22,fg,Font,0,uw-108);
+   Txt("U",ux+uw-23,uy-1,split?17:20,sub,Font,2);
+   Register("item:updates",x+ux*factor,y+(uy-(split?23:27))*factor,uw*factor,(split?46:54)*factor,null);
    Rule(24,h-57,w-48,B(dim?"565759":"B6B6B3"));
    var link=hover=="item:github"?fg:sub;
    var check=hover=="item:diagnostics"?fg:sub;

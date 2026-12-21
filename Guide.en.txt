@@ -1,4 +1,4 @@
-Pulse 1.5.1  ·  Sasha Kovalev
+Pulse 1.6.0  ·  Sasha Kovalev
 https://github.com/SashaMelbourne/pulse
 
 GET STARTED
@@ -14,6 +14,20 @@ and Intel PresentMon are included. Pulse itself is unsigned.
 Decline for basic readings, then select Connect in the Processor tile later.
 After setup, the service starts with Pulse and stops when the window closes.
 The ZIP makes the app portable. The service and driver stay on the PC.
+
+UPDATES
+Press U or right-click and choose Updates. While Pulse is open and idle,
+it checks GitHub once a day for stable releases. Turn this off in Updates
+if you prefer. Monitoring works offline. Readings and logs stay local.
+
+Finish your game or work session, then choose Update and restart. Pulse
+downloads the matching installer or archive, verifies its SHA-256 digest
+and reopens after installation. Close the dialog during download to cancel.
+If the check fails, retry later or open Releases.
+
+Before 1.6.0, close Pulse and run the new installer once. For portable
+copies, extract the new archive over the existing folder. Keep pulse.ini,
+games.txt, Logs and Screenshots. Working sensors need no reinstall for 1.6.0.
 
 DIAGNOSTICS AND GPU SELECTION
 Click the Graphics card tile or press F1 or G. Diagnostics shows the

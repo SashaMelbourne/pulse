@@ -20,7 +20,7 @@ using Rectangle=System.Drawing.Rectangle;
 [assembly:AssemblyDescription("https://github.com/SashaMelbourne/pulse")]
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyProduct("Pulse")]
-[assembly:AssemblyVersion("1.5.1.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 namespace Pulse {
  internal sealed partial class MainWindow:Window {
@@ -87,6 +87,7 @@ namespace Pulse {
     feed.Start();
     timer.Interval=TimeSpan.FromMilliseconds(250);
     timer.Tick+=Tick;timer.Start();
+    StartUpdateChecks();
     Dispatcher.BeginInvoke(new Action(delegate{
      if(closing)return;
      if(!offered&&!CpuLink.Ready){
@@ -100,7 +101,7 @@ namespace Pulse {
     }));
    };
    StateChanged+=delegate{if(WindowState!=WindowState.Minimized){QueueRefit();panel.InvalidateVisual();}};
-   Closed+=delegate{closing=true;timer.Stop();SystemEvents.DisplaySettingsChanged-=ScreenChange;feed.Dispose();};
+   Closed+=delegate{closing=true;timer.Stop();StopUpdateChecks();SystemEvents.DisplaySettingsChanged-=ScreenChange;feed.Dispose();};
    PreviewKeyDown+=KeyDownHandler;
    PreviewMouseMove+=delegate(object sender,MouseEventArgs e){
     if(!moving)return;
@@ -148,6 +149,7 @@ namespace Pulse {
     case Key.F1:case Key.G:Perform("diagnostics");break;
     case Key.F11:Perform("full");break;
     case Key.F8:Perform("save");break;
+    case Key.U:Perform("updates");break;
     case Key.V:Perform("layout");break;
     case Key.B:Perform("compact");break;
     case Key.M:Perform("monitor");break;
@@ -178,6 +180,7 @@ namespace Pulse {
        var names=feed.Graphics.Names;if(selected<names.Length)Notify(names[selected]);
       });break;
      case "github":Process.Start(new ProcessStartInfo(Lang.Project){UseShellExecute=true});break;
+     case "updates":panel.InvalidateVisual();ShowUpdates();break;
      case "lang0":case "lang1":case "lang2":
       Lang.Index=id[4]-'0';Title=Lang.T("Пульс");panel.MessageUntil=DateTime.MinValue;SavePrefs();break;
      case "connect":feed.Cpu.Begin(true);break;
@@ -209,6 +212,9 @@ namespace Pulse {
    panel.InvalidateVisual();
   }
   internal static void RunUI(string[] args){
+   Guid update;
+   if(args.Length==2&&args[0]=="--updated"&&Guid.TryParseExact(args[1],"N",out update))
+    ThreadPool.QueueUserWorkItem(delegate{ApplyUpdate.Cleanup(update);});
    // A dashboard refreshes once per second. Avoid loading the D3D rendering
    // back ends of both adapters on a mixed Intel/NVIDIA desktop.
    RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;

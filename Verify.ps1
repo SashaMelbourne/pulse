@@ -5,7 +5,7 @@ $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $refs=@("/r:$fx\WPF\PresentationFramework.dll","/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\WindowsBase.dll","/r:$fx\System.Xaml.dll","/r:System.Windows.Forms.dll","/r:System.Drawing.dll")
 New-Item -ItemType Directory -Force -Path test12 | Out-Null
 if (!(Test-Path -LiteralPath 'Stamp.cs')) {throw 'Build first'}
-& "$fx\csc.exe" /nologo /target:exe /platform:x64 /optimize+ /win32manifest:Pulse.manifest /codepage:65001 /out:test12\VerifyLayout.exe /main:Pulse.VerifyLayout @refs /resource:GameMarks.txt,Pulse.GameMarks Marks.cs HardwareMarks.cs /resource:WorkApps.txt,Pulse.WorkApps Workloads.cs @graphics /resource:GameCatalog.txt,Pulse.GameCatalog Metrics.cs Lang.cs Stamp.cs History.cs Games.cs Panel.cs Header.cs Deck.cs Dial.cs Art.cs Portrait.cs Compact.cs Layout.cs Diagnostics.cs Bootstrap.cs Pulse.cs VerifyLayout.cs
+& "$fx\csc.exe" /nologo /target:exe /platform:x64 /optimize+ /win32manifest:Pulse.manifest /codepage:65001 /out:test12\VerifyLayout.exe /main:Pulse.VerifyLayout @refs /resource:GameMarks.txt,Pulse.GameMarks Marks.cs HardwareMarks.cs /resource:WorkApps.txt,Pulse.WorkApps Workloads.cs @graphics /resource:GameCatalog.txt,Pulse.GameCatalog Metrics.cs Lang.cs Stamp.cs History.cs Games.cs Panel.cs Header.cs Deck.cs Dial.cs Art.cs Portrait.cs Compact.cs Layout.cs Diagnostics.cs Updates.cs ApplyUpdate.cs UpdateDialog.cs /r:System.Runtime.Serialization.dll /r:System.IO.Compression.dll Bootstrap.cs Pulse.cs VerifyLayout.cs
 if($LASTEXITCODE -ne 0){throw 'UI test build failed'}
 & .\test12\VerifyLayout.exe
 if($LASTEXITCODE -ne 0){throw 'UI tests failed'}
@@ -39,3 +39,8 @@ if($LASTEXITCODE){throw "CPU tests failed"}
 if($LASTEXITCODE){throw "GPU test build failed"}
 & .\test12\VerifyGraphics.exe
 if($LASTEXITCODE){throw "GPU tests failed"}
+
+& "$fx\csc.exe" /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 /out:test12\VerifyUpdates.exe /main:Pulse.VerifyUpdates @refs /r:System.Runtime.Serialization.dll /r:System.IO.Compression.dll Lang.cs Updates.cs ApplyUpdate.cs VerifyUpdates.cs
+if($LASTEXITCODE){throw "Update test build failed"}
+& .\test12\VerifyUpdates.exe
+if($LASTEXITCODE){throw "Update tests failed"}

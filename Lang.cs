@@ -29,6 +29,9 @@ internal static class Lang {
   return ru;
  }
  static readonly Dictionary<string,string[]> Catalog=new Dictionary<string,string[]>(StringComparer.Ordinal){
+  {"Обновления",new[]{"Updates","更新"}},
+  {"Доступно обновление",new[]{"Update available","有可用更新"}},
+  {"Не удалось обновить Pulse. Закрой другие копии и повтори попытку.",new[]{"Pulse could not update. Close any other copies and try again.","Pulse 更新失败。请关闭其他正在运行的副本，然后重试。"}},
   {"Пауза",new[]{"Paused","已暂停"}},
   {"1% по времени",new[]{"1% by time","按帧时间算的 1%"}},
   {"Макс. кадр",new[]{"Worst frame","最长帧时间"}},

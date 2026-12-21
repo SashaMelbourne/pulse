@@ -67,7 +67,7 @@ namespace Pulse{
    n=0;
    foreach(var area in new[]{new Size(1638,1024),new Size(854,1392),new Size(788,420),new Size(320,1392),new Size(650,388),new Size(1920,1080)}){
     bool mini=area.Width==788||area.Width==320;
-    var menu=mini?(area.Width==788?new Size(900,456):new Size(480,834)):new Size(480,618);
+    var menu=mini?(area.Width==788?new Size(900,456):new Size(480,888)):new Size(480,672);
     if(!mini){
      Rect key=new Rect(area.Width*.62,area.Height*.86,area.Width*.28,area.Height*.07);
      Rect above=PanelView.PlaceMenu(area,menu,key,null,false);
@@ -182,7 +182,7 @@ namespace Pulse{
     MenuOpen=menu;InvalidateVisual();UpdateLayout();
     var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
     bmp.Render(this);
-    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github","diagnostics"}:Compact?new[]{"status","logs","diagnostics"}:new[]{"diagnostics","layout","period","palette","menu","min","close","full"}){
+    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github","diagnostics","updates"}:Compact?new[]{"status","logs","diagnostics"}:new[]{"diagnostics","layout","period","palette","menu","min","close","full"}){
      var t=targets.First(i=>i.Id==(menu?"item:":"")+key);
      var p=new Point(left+scale*(t.Box.X+t.Box.Width/2),top+scale*(t.Box.Y+t.Box.Height/2));
      if(Hit(p)!=t||p.X<0||p.X>ActualWidth||p.Y<0||p.Y>ActualHeight)throw new Exception("target "+key+" @ "+p);

@@ -60,6 +60,7 @@ namespace Pulse {
     "Pulse requires .NET Framework 4.8 or later. Check Windows Update.",
     "Pulse 需要 .NET Framework 4.8 或更高版本。请检查 Windows 更新。");
    try{LoadWpf();}catch(Exception){return WpfError();}
+   if(args.Length!=0&&args[0]=="--apply-update")return ApplyUpdate.Run(args);
    try{Launch(args);return 0;}
    catch(FileNotFoundException){return WpfError();}
    catch(FileLoadException){return WpfError();}
