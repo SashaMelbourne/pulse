@@ -1,0 +1,44 @@
+Pulse 1.4.0  ·  Sasha Kovalev
+https://github.com/SashaMelbourne/pulse
+
+GET STARTED
+Windows 11 x64. With the MSI, launch Pulse from Start. With the ZIP,
+extract the entire folder to a writable location and open Pulse.exe.
+Keep Pulse.Sensor.exe beside it. No separate downloads are needed.
+Pulse uses the NVIDIA driver (NVML) for GPU readings. Sensor availability
+depends on the hardware and drivers.
+
+On first launch, choose Yes and approve the Windows prompt to enable CPU
+temperature and FPS. Pulse.Sensor.exe installs the on-demand Pulse Sensors
+service and, if missing, the signed PawnIO driver. LibreHardwareMonitor
+and Intel PresentMon are included. Pulse itself is unsigned.
+Decline for basic readings, then select Connect in the Processor tile later.
+After setup, the service starts with Pulse and stops when the window closes.
+The ZIP makes the app portable. The service and driver stay on the PC.
+
+CONTROLS
+Right-click or press Esc for the menu. Choose RU, EN or 简中 at the bottom.
+J cycles languages. The first launch follows Windows, with English as fallback.
+V switches between landscape and portrait. B toggles compact mode.
+C cycles four themes. D toggles light and dark. T changes graph history.
+M moves to the next display. P pins the window. F11 toggles full screen.
+I opens metrics and events. F8 saves a snapshot. L opens the logs.
+Click the author name in the menu to open the project on GitHub.
+
+RECORDING
+While Pulse is running, detected games get a local CSV log and TXT summary.
+Samples update about once a second. Charts cover 1, 5 or 15 minutes.
+1% low averages the individual frame rates of the slowest 1% of frames in
+the last 10 seconds, with at least 100 frames. FPS tracks Present events
+for the first game and may differ from displayed FPS. Add other games to
+games.txt as MyGame.exe=Game title and restart Pulse.
+Logs keep the language used at the start of each recording. Empty fields
+mean a reading was unavailable. All clear only reflects monitored signals
+during this session. It does not guarantee hardware stability.
+
+REMOVAL
+Close Pulse. To remove the service, open Pulse.Sensor.exe before deleting
+the portable files or uninstalling the MSI. Remove PawnIO separately in
+Windows Settings only if no other programs need it. Logs, games.txt,
+snapshots and preferences are kept in the app folder.
+Third-party licenses and sources are listed in Licenses/Components.txt.

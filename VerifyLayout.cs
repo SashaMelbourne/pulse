@@ -1,0 +1,164 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using Screen=System.Windows.Forms.Screen;
+using Rectangle=System.Drawing.Rectangle;
+namespace Pulse{
+ internal sealed partial class MainWindow{
+  [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int TestWindowStyle(IntPtr hwnd,int index);
+  [DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr hwnd,int attr,out int value,int size);
+  internal void TestViews(){
+   initialPlacement=true;
+   ShowInTaskbar=false;
+   panel.Compact=panel.Vertical=panel.Pinned=false;panel.Palette=0;
+   ConfigureChrome();
+   var hw=new WindowInteropHelper(this).EnsureHandle();
+   var scr=Second();double dpi;
+   var work=Work(scr,out dpi);Fit(Place(scr));
+   Console.WriteLine("DPI "+dpi+" work area "+work+" primary "+Screen.PrimaryScreen.Bounds);
+   var sample=new Sample{Gpu=57,Cpu=76,Fps=115,Low=91,Thermal=false,Ram=10,Vram=4};
+   for(int j=4;j>0;j--)panel.History.Add(new Sample{At=sample.At.AddSeconds(-j),Cpu=70,Gpu=55});
+   panel.History.Add(sample);
+   var ev=feed.Events;
+   ev.Available=true;
+   if(panel.History.Summary(ev,false).Tone!=Tone.Good)throw new Exception("health");
+   ev.Whea=1;
+   if(panel.History.Summary(ev,false).Tone!=Tone.Warn)throw new Exception("hardware warning");
+   ev.HardErrors=1;
+   if(panel.History.Summary(ev,false).Title!="Аппаратная ошибка")throw new Exception("equipment error");
+   ev.Reset();sample.Thermal=true;
+   if(panel.History.Summary(ev,false).Tone!=Tone.Bad)throw new Exception("thermal alert");
+   sample.Thermal=false;
+   for(int j=1;j<=4;j++){Perform("palette");if(panel.Palette!=j%4)throw new Exception("theme cycle");}
+   Perform("night");if(panel.Palette!=3)throw new Exception("night");
+   if(Marks.All.Count<24)throw new Exception("icons");
+   var vTest=new DrawingVisual();
+   using(var dc=vTest.RenderOpen())foreach(var m in Marks.All){
+    if(!Marks.Draw(m,dc,Brushes.White,20,20,23))throw new Exception("mark "+m.Title);
+   }
+   if(Marks.Find("cs2.exe","")!=Marks.Find("","Counter-Strike 2")||Marks.Find("GTA5_Enhanced.exe","")==null||Marks.Find("","Fortnite  +1")==null)throw new Exception("aliases");
+   Console.WriteLine("PASS 4 themes, health states, "+Marks.All.Count+" marks");
+   int n=0;
+   foreach(var area in new[]{new Rectangle(-1920,0,1920,1032), new Rectangle(-231,-1440,2560,1392),new Rectangle(0,0,3840,2090),new Rectangle(4800,-100,1080,1872),new Rectangle(-1440,-30,1440,2510),new Rectangle(0,40,1366,728)})
+    foreach(var d in new[]{1,1.25,1.5,2})
+     foreach(var v in new[]{false,true})foreach(var c in new[]{false,true}){
+      Rectangle x=Calculate(area,d,c,v,new Rectangle(area.Right-32,area.Top-22,815,747));
+      if(!area.Contains(x)||v&&x.Height!=area.Height)throw new Exception("rectangle error "+x);
+      n++;
+     }
+   Console.WriteLine("PASS "+n+" geometry checks");
+   foreach(int h in new[]{672,926,1020,1392,1860,2500,3780}){
+    var area=new Rectangle(0,0,1440,h);
+    int w=Calculate(area,1,true,true,Rectangle.Empty).Width;
+    foreach(var d in new[]{1.25,1.5,1.75,2}){
+     if(w!=Calculate(area,d,true,true,Rectangle.Empty).Width||
+        (h>=925&&(h*434.0/w>2700||h*434.0/w<1636)))throw new Exception("sidebar reflow "+h);
+    }
+   }
+   Console.WriteLine("PASS stable sidebar across DPI settings and tall displays");
+   var preset=Calculate(work,dpi,false,false,new Rectangle(work.X,work.Y,1218,978));
+   if(preset.Size!=Calculate(work,dpi,false,false,Rectangle.Empty).Size||Math.Abs(preset.Height-preset.Width*.625)>1)throw new Exception("old custom size restored");
+   Console.WriteLine("PASS old 1218x978 custom size discarded");
+   n=0;
+   foreach(var area in new[]{new Size(1638,1024),new Size(854,1392),new Size(788,420),new Size(320,1392),new Size(650,388),new Size(1920,1080)}){
+    bool mini=area.Width==788||area.Width==320;
+    var menu=mini?(area.Width==788?new Size(900,456):new Size(480,834)):new Size(480,618);
+    if(!mini){
+     Rect key=new Rect(area.Width*.62,area.Height*.86,area.Width*.28,area.Height*.07);
+     Rect above=PanelView.PlaceMenu(area,menu,key,null,false);
+     if(Math.Abs(key.Y-above.Bottom-8)>.01||above.Left>key.X+key.Width/2||above.Right<key.X+key.Width/2)throw new Exception("button anchor");
+     n++;
+    }
+    for(int q=0;q<7;q++)for(int j=0;j<7;j++){
+     var mouse=new Point(q*area.Width/6,j*area.Height/6);
+     var box=PanelView.PlaceMenu(area,menu,Rect.Empty,mouse,mini);
+     if(box.Left<7.99||box.Top<7.99||box.Right>area.Width-7.99||box.Bottom>area.Height-7.99||
+       mouse.X<box.Left-8.01||mouse.X>box.Right+8.01||mouse.Y<box.Top-8.01||mouse.Y>box.Bottom+8.01)throw new Exception("cursor anchor");
+     n++;
+    }
+   }
+   Console.WriteLine("PASS "+n+" menu placements");
+   foreach(string action in new[]{"","layout","compact","layout","full","full","compact","compact","layout","monitor","monitor","layout","compact"}){
+    if(action!="")Perform(action);
+    Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+    Screen current=Screen.FromHandle(hw);
+    if((TestWindowStyle(hw,-16)&0x00040000)!=0||chrome.ResizeBorderThickness!=new Thickness(0))throw new Exception("resizable window frame");
+    int val;int result=DwmGetWindowAttribute(hw,38,out val,4);
+    Console.Write("wpfDpi="+HwndSource.FromHwnd(hw).CompositionTarget.TransformToDevice.M11+" ");Rectangle target=panel.Fullscreen?current.Bounds:Place(current,Bounds());
+    Console.WriteLine("{0} v={1} c={2} full={3} rect={4} DWM={5} attr={6} val={7} alpha={8}",action,panel.Vertical,panel.Compact,panel.Fullscreen,Bounds(),panel.Acrylic,result,val,HwndSource.FromHwnd(hw).CompositionTarget.BackgroundColor.A);
+    if(panel.Acrylic!=panel.Compact||panel.History.Now!=sample||result==0&&val!=(panel.Compact?3:1))throw new Exception("state changed");
+    if(Bounds()!=target)throw new Exception("layout error vs "+target);
+    if(!panel.Fullscreen){
+     panel.Measure(new Size(target.Width/dpi,target.Height/dpi));panel.Arrange(new Rect(0,0,target.Width/dpi,target.Height/dpi));
+     panel.UpdateLayout();
+     panel.TestMenu();
+    }
+   }
+   // Exercise real per-monitor WPF DPI changes on a hidden HWND, with
+   // synthetic deltas. Never move or capture the user's mouse during QA.
+   if(Screen.AllScreens.Length>1){
+    var dest=Screen.PrimaryScreen;
+    int probes=0;
+    foreach(string toggle in new[]{"","compact","layout","compact"}){
+     if(toggle!="")Perform(toggle);
+     Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+     foreach(var display in new[]{dest,scr}){
+      moving=true;moveStart=moveTarget=Bounds();
+      var to=Work(display,out dpi);
+      int dx=to.Left+(to.Width-moveStart.Width)/2-moveStart.X;
+      int dy=to.Top+(to.Height-moveStart.Height)/2-moveStart.Y;
+      for(int k=1;k<=15;k++){
+       MoveBy(dx*k/15,dy*k/15);
+       Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+       if(Bounds()!=moveTarget)throw new Exception("in-flight jump "+Bounds()+" vs "+moveTarget);
+       probes++;
+      }
+      var expected=AfterMove(display,moveTarget);
+      if(!panel.Vertical&&moveTarget.Width<=to.Width&&moveTarget.Height<=to.Height&&expected!=moveTarget)throw new Exception("resize on drop");
+      EndMove();QueueRefit();
+      Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+      if(Bounds()!=expected)throw new Exception("drop "+Bounds()+" vs "+expected);
+      if(!panel.Vertical){
+       Full();Full();Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+       if(Bounds()!=expected)throw new Exception("post move fullscreen jump");
+      }
+     }
+    }
+    Perform("layout");
+    Console.WriteLine("PASS "+probes+" in-flight positions across physical display boundaries, drop and F11");
+   }
+   Perform("compact");Perform("layout");
+   var win=new MainWindow();
+   if(!win.panel.Compact||!win.panel.Vertical||win.panel.Palette!=3)throw new Exception("prefs");
+   win.Close();Close();Console.WriteLine("PASS persistence, hit testing, mode changes & shared history");
+  }
+ }
+ internal sealed partial class PanelView {
+  internal void TestMenu(){
+   foreach(var menu in new[]{true,false}){
+    MenuOpen=menu;InvalidateVisual();UpdateLayout();
+    var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
+    bmp.Render(this);
+    foreach(var key in menu?new[]{"compact","layout","status","monitor","pin","save","palette","night","logs","lang0","lang1","lang2","github"}:Compact?new[]{"status","logs"}:new[]{"layout","period","palette","menu","min","close","full"}){
+     var t=targets.First(i=>i.Id==(menu?"item:":"")+key);
+     var p=new Point(left+scale*(t.Box.X+t.Box.Width/2),top+scale*(t.Box.Y+t.Box.Height/2));
+     if(Hit(p)!=t||p.X<0||p.X>ActualWidth||p.Y<0||p.Y>ActualHeight)throw new Exception("target "+key+" @ "+p);
+    }
+   }
+  }
+ }
+ class VerifyLayout{
+  [STAThread]static int Main(){
+   try{
+    RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
+    var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+    new MainWindow().TestViews();app.Shutdown();return 0;
+   }catch(Exception e){Console.WriteLine(e);return 1;}
+  }
+ }
+}

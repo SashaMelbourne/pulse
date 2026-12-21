@@ -1,0 +1,324 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Globalization;
+using Microsoft.Win32;
+
+namespace Pulse {
+ internal sealed class Game {
+  public string Name,File; public uint Id;
+  public Game(uint id,string name,string file){Name=name;Id=id;File=file;}
+ }
+ internal sealed class GameScan {
+  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+  struct Entry {
+   public uint size,used,id;public UIntPtr heap;public uint module,threads,parent;public int priority;public uint flags;
+   [MarshalAs(UnmanagedType.ByValTStr, SizeConst=260)]public string exe;
+  }
+  [DllImport("kernel32.dll")]static extern IntPtr CreateToolhelp32Snapshot(uint flags,uint id);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern bool Process32FirstW(IntPtr h,ref Entry e);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern bool Process32NextW(IntPtr h,ref Entry e);
+  [DllImport("kernel32.dll")]static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder name,ref int length);
+  [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);
+  public static string Locate(uint id){
+   var h=OpenProcess(0x1000,false,id);if(h==IntPtr.Zero)return "";
+   try{int n=1024;var s=new StringBuilder(n);return QueryFullProcessImageName(h,0,s,ref n)?s.ToString():"";}finally{CloseHandle(h);}
+  }
+  readonly Dictionary<string,string> known=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+  readonly HashSet<string> byWindows=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  readonly Dictionary<uint,string> previous=new Dictionary<uint,string>();
+  readonly Dictionary<uint,string> titles=new Dictionary<uint,string>();
+  static readonly Regex skip=new Regex(@"launcher|crash|helper|bootstrap|anticheat|easyanti|reporter|overlay|unins|updater|setup|redist|service|server|_be\.|_eac|eac_eos|eosoverlay|battleye|battle\.net|wallpaper|benchmark|webview|diagnostic|prereq|browser|unitycrash|cef|subprocess|bugreport|^start_|^steam|^epicgames|^inputs?ervice|editor|^vrmonitor|^vrcompositor|^vrwebhelper|streaming|^python|^cmd\.|^conhost\.|^rundll32\.|^pulse(\.|$)|^node\.|^powershell\.|^javaw?\.|^msedge|^error|^unrealcef|^splash",RegexOptions.IgnoreCase|RegexOptions.Compiled);
+  static readonly Regex dirs=new Regex(@"\\(?:steamapps\\common|epic games|epic|gog games|xboxgames|riot games|ubisoft game launcher\\games|ea games|battle\.net\\games|games)\\([^\\]+)\\",RegexOptions.IgnoreCase|RegexOptions.Compiled);
+  public GameScan(){
+   string maps=@"FortniteClient-Win64-Shipping=Fortnite
+cod=Call of Duty
+cod22-cod=Call of Duty
+ModernWarfare=Call of Duty Modern Warfare
+AlanWake2=Alan Wake 2
+SandFall-Win64-Shipping=Clair Obscur · Expedition 33
+cs2=Counter-Strike 2
+dota2=Dota 2
+r5apex=Apex Legends
+r5apex_dx12=Apex Legends
+VALORANT-Win64-Shipping=Valorant
+League of Legends=League of Legends
+GTA5=Grand Theft Auto V
+GTA5_Enhanced=Grand Theft Auto V Enhanced
+RDR2=Red Dead Redemption 2
+RainbowSix=Rainbow Six Siege
+RainbowSix_DX11=Rainbow Six Siege
+RainbowSix_DX12=Rainbow Six Siege
+RainbowSix_Vulkan=Rainbow Six Siege
+tf_win64=Team Fortress 2
+destiny2=Destiny 2
+ForzaHorizon4=Forza Horizon 4
+ForzaHorizon6=Forza Horizon 6
+ForzaMotorsport=Forza Motorsport
+DeadByDaylight-WinGDK-Shipping=Dead by Daylight
+BlackOpsColdWar=Call of Duty Black Ops Cold War
+Overwatch=Overwatch 2
+Diablo IV=Diablo IV
+Wow=World of Warcraft
+WowClassic=World of Warcraft Classic
+TslGame=PUBG
+eldenring=Elden Ring
+Cyberpunk2077=Cyberpunk 2077
+witcher3=The Witcher 3
+bf6=Battlefield 6
+BF2042=Battlefield 2042
+RustClient=Rust
+EscapeFromTarkov=Escape from Tarkov
+ForzaHorizon5=Forza Horizon 5
+Starfield=Starfield
+Warframe.x64=Warframe
+RobloxPlayerBeta=Roblox
+Minecraft.Windows=Minecraft
+aces=War Thunder
+WorldOfTanks=World of Tanks
+DeadByDaylight-Win64-Shipping=Dead by Daylight
+RocketLeague=Rocket League
+helldivers2=Helldivers 2
+PathOfExileSteam=Path of Exile
+PathOfExile=Path of Exile
+PathOfExile2=Path of Exile 2
+PathOfExileSteam2=Path of Exile 2
+HogwartsLegacy=Hogwarts Legacy
+genshinimpact=Genshin Impact
+ArcRaiders=ARC Raiders
+PioneerGame=ARC Raiders";
+   foreach(var line in maps.Split('\n'))Map(line);
+   try{string f=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.txt");if(!File.Exists(f))File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"games.example.txt"),f,false);foreach(var line in File.ReadAllLines(f))Map(line);}catch{}
+   try{using(var keys=Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children")){
+    if(keys!=null)foreach(string n in keys.GetSubKeyNames())using(var key=keys.OpenSubKey(n)){
+     if(key!=null){var p=key.GetValue("MatchedExeFullPath") as string;if(!String.IsNullOrEmpty(p))byWindows.Add(p);}
+    }
+   }}catch{}
+  }
+  void Map(string s){
+   int i=s.IndexOf('=');if(i<=0||s.TrimStart().StartsWith("#"))return;
+   var k=s.Substring(0,i).Trim();if(!k.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))k+=".exe";
+   known[k]=s.Substring(i+1).Trim();
+  }
+  public string Match(string file,string path){
+   string result;if(known.TryGetValue(file,out result))return result;
+   if(skip.IsMatch(file))return "";
+   if(file.EndsWith("-Win64-Shipping.exe",StringComparison.OrdinalIgnoreCase)||file.EndsWith("-WinGDK-Shipping.exe",StringComparison.OrdinalIgnoreCase))return file.Substring(0,file.LastIndexOf("-Win",StringComparison.OrdinalIgnoreCase));
+   if(String.IsNullOrEmpty(path))return "";
+   var match=dirs.Match(path);
+   if(match.Success&&path.IndexOf(@"\Engine\",StringComparison.OrdinalIgnoreCase)<0&&path.IndexOf(@"\_CommonRedist\",StringComparison.OrdinalIgnoreCase)<0)return match.Groups[1].Value;
+   if(byWindows.Contains(path))return Path.GetFileNameWithoutExtension(file);
+   return "";
+  }
+  public List<Game> Read(){
+   var list=new List<Game>();var seen=new HashSet<uint>();
+   var snap=CreateToolhelp32Snapshot(2,0);
+   if(snap==new IntPtr(-1))return null;
+   try{
+    Entry e=new Entry();e.size=(uint)Marshal.SizeOf(e);
+    if(!Process32FirstW(snap,ref e))return null;
+    do{
+     if(e.id==0||String.IsNullOrEmpty(e.exe)||!e.exe.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))continue;
+     string old,title;
+     seen.Add(e.id);
+     if(!previous.TryGetValue(e.id,out old)||old!=e.exe){
+      previous[e.id]=e.exe;
+      if(!known.TryGetValue(e.exe,out title))title=skip.IsMatch(e.exe)?"":Match(e.exe,Locate(e.id));
+      titles[e.id]=title;
+     }
+     if(titles.TryGetValue(e.id,out title)&&!String.IsNullOrWhiteSpace(title))list.Add(new Game(e.id,title,e.exe));
+    }while(Process32NextW(snap,ref e));
+    foreach(uint id in new List<uint>(previous.Keys))if(!seen.Contains(id)){previous.Remove(id);titles.Remove(id);}
+   } finally {CloseHandle(snap);}
+   return list;
+  }
+ }
+ // A blocked text file must not affect its CSV or keep sample history alive
+ // after the game exits. Only the final text needs to survive a short lock.
+ internal sealed class PendingSummary {
+  readonly string path,text;
+  internal DateTime RetryAt;
+  internal int Attempts;
+  internal PendingSummary(string path,string text){this.path=path;this.text=text;}
+  public bool TryWrite(DateTime now){
+   try{File.WriteAllText(path,text,new UTF8Encoding(true));return true;}
+   catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+   RetryAt=now.AddSeconds(10);Attempts++;return false;
+  }
+ }
+ internal sealed class GameLog : IDisposable {
+  public readonly Game Game;
+  public readonly History Data=new History();
+  public readonly string FileBase;
+  readonly StreamWriter csv;
+  readonly int w0,d0;
+  readonly int language=Lang.Index;
+  int count,hasCpu,hasGpu,whea,displays,alerts,thermalSamples,thermalKnown,eventsKnown;
+  internal PendingSummary Pending {get;private set;}
+  double csum,gsum,thermalSec;
+  double fpsSum,fpsMax;int fpsCount;
+  DateTime last;
+  bool prevThermal;
+  string notice="";
+  string Num(double v){return double.IsNaN(v)?"":v.ToString("0.##",Lang.Culture(language));}
+  static string Q(string text){return "\""+text.Replace("\"","\"\"")+"\"";}
+  public GameLog(Game g,string folder,EventLogFeed events,Sample first){
+   Game=g;Directory.CreateDirectory(folder);
+   string name=Regex.Replace(g.Name,@"[^\p{L}\d.\-_ ]","_").Trim();
+   if(name.Length>56)name=name.Substring(0,56);
+   FileBase=Path.Combine(folder,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff_")+name+"_"+g.Id);
+   csv=new StreamWriter(new FileStream(FileBase+".csv",FileMode.CreateNew,FileAccess.Write,FileShare.ReadWrite),new UTF8Encoding(true));
+   csv.WriteLine(Lang.T("Время;FPS;1% low (10 с);Кадр мс;CPU °C;Макс. ядро °C;CPU %;CPU Вт;CPU МГц;GPU °C;GPU %;GPU Вт;GPU МГц;Вентилятор GPU %;VRAM ГиБ;VRAM %;ОЗУ ГиБ;ОЗУ %;Троттлинг GPU;WHEA;Сбросы видеодрайвера;Состояние;Примечание;P1 FPS (10 с);1% по времени кадра FPS (10 с);Макс. кадр мс (10 с);Всего кадров (10 с);Худших кадров (10 с)",language));
+   w0=events.Whea;d0=events.Display;Data.Started=first.At;
+  }
+  public void Append(Sample s,EventLogFeed feed){
+   Data.Add(s);count++;
+   bool fps=Game.Id==s.FpsPid&&!double.IsNaN(s.Fps);
+   if(fps){fpsSum+=s.Fps;fpsMax=Math.Max(fpsMax,s.Fps);fpsCount++;}
+   if(!double.IsNaN(s.CpuTemp)){csum+=s.CpuTemp;hasCpu++;}
+   if(!double.IsNaN(s.Gpu)){gsum+=s.Gpu;hasGpu++;}
+   bool available=feed.Available;
+   if(available)eventsKnown++;
+   if(s.Thermal.HasValue)thermalKnown++;
+   if(s.Thermal==true)thermalSamples++;
+   if(prevThermal&&s.Thermal.HasValue)thermalSec+=Math.Min(2,Math.Max(0,(s.At-last).TotalSeconds));
+   prevThermal=s.Thermal==true;last=s.At;
+   whea=Math.Max(0,feed.Whea-w0);displays=Math.Max(0,feed.Display-d0);
+   var a=Data.Alarm();
+   if(a!=null){alerts++;notice=Lang.T(a.Title,language)+" — "+Lang.T(a.Detail,language);}
+   string status=a!=null?Lang.T(a.Title,language):whea+displays>0?Lang.T("События Windows",language):
+    !History.Complete(s,available)?Lang.T("Неполные данные",language):!Data.TemperaturesReady()?Lang.T("Сбор данных",language):Lang.T("В норме",language);
+   csv.WriteLine(String.Join(";",s.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff"),fps?Num(s.Fps):"",fps?Num(s.Low):"",fps?Num(s.Ms):"",Num(s.CpuTemp),Num(s.Hot),Num(s.CpuLoad),Num(s.CpuPower),Num(s.CpuMHz),Num(s.Gpu),Num(s.GpuLoad),Num(s.GpuPower),Num(s.GpuMHz),Num(s.Fan),Num(s.Vram),Num(s.VramPct),Num(s.Ram),Num(s.RamPct),s.Thermal.HasValue?(s.Thermal.Value?"1":"0"):"",available?whea.ToString():"",available?displays.ToString():"",Q(status),Q(a!=null?Lang.T(a.Detail,language):whea+displays>0?feed.LastFor(language):""),fps?Num(s.P1):"",fps?Num(s.LowByTime):"",fps?Num(s.Worst):"",fps?s.Frames.ToString():"",fps?s.SlowFrames.ToString():""));
+   if(count%5==1)csv.Flush();
+   if(Pending==null?count%60==1:s.At>=Pending.RetryAt)Summarize(Lang.T("Запись продолжается",language));
+  }
+  string Coverage(int known){return known==count?"":Lang.T("    ·    данные за ",language)+known+Lang.T(" из ",language)+count+Lang.T(" замеров",language);}
+  string Peak(int i,string unit){return double.IsNaN(Data.Peaks[i])?Lang.T("нет данных",language):Num(Data.Peaks[i])+" "+unit;}
+  void Summarize(string title){
+   var t=new StringBuilder();
+   t.AppendLine(Game.Name).AppendLine(title);
+   t.AppendLine(Lang.T("Начало наблюдения  ",language)+Data.Started.ToLocalTime().ToString(language==0?"dd.MM.yyyy HH:mm:ss":"yyyy-MM-dd HH:mm:ss"));
+   t.AppendLine(Lang.T("Последняя запись   ",language)+last.ToLocalTime().ToString(language==0?"dd.MM.yyyy HH:mm:ss":"yyyy-MM-dd HH:mm:ss"));
+   t.AppendLine(Lang.T("Замеров  ",language)+count+Lang.T("     ·     с температурой CPU  ",language)+hasCpu+Lang.T("     ·     с температурой GPU  ",language)+hasGpu).AppendLine();
+   t.AppendLine(Lang.T("CPU    пик  ",language)+Peak(0,"°C")+Lang.T("    средняя  ",language)+(hasCpu>0?Num(csum/hasCpu)+" °C":Lang.T("нет данных",language)));
+   t.AppendLine(fpsCount>0?Lang.T("FPS    среднее по замерам  ",language)+Num(fpsSum/fpsCount)+Lang.T("    пик  ",language)+Num(fpsMax)+Lang.T("    замеров  ",language)+fpsCount:Lang.T("FPS    нет данных",language));
+   t.AppendLine(Lang.T("GPU    пик  ",language)+Peak(1,"°C")+Lang.T("    средняя  ",language)+(hasGpu>0?Num(gsum/hasGpu)+" °C":Lang.T("нет данных",language)));
+   t.AppendLine(Lang.T("ОЗУ    пик  ",language)+Peak(2,Lang.T("ГиБ",language))+Lang.T("     ·     VRAM    пик  ",language)+Peak(5,Lang.T("ГиБ",language)));
+   t.AppendLine(Lang.T("Тепловой троттлинг GPU    ",language)+(thermalKnown==0?Lang.T("нет данных",language):
+    Data.Trips+Lang.T(" эп.    ~",language)+Num(thermalSec)+Lang.T(" с    (",language)+thermalSamples+Lang.T(" зам.)",language)+Coverage(thermalKnown)));
+   t.AppendLine("WHEA    "+(eventsKnown==0?Lang.T("нет данных",language):whea.ToString())+Lang.T("     ·     Сбросы видеодрайвера    ",language)+
+    (eventsKnown==0?Lang.T("нет данных",language):displays+Coverage(eventsKnown)));
+   t.AppendLine(Lang.T("Замеров с предупреждениями по датчикам    ",language)+alerts);
+   if(notice!="")t.AppendLine(Lang.T("Последнее предупреждение    ",language)+notice);
+   t.AppendLine().AppendLine(Lang.T("Пустые поля CSV означают, что показания недоступны. Учитывается только время наблюдения.",language));
+   var summary=new PendingSummary(FileBase+".txt",t.ToString());
+   Pending=summary.TryWrite(last)?null:summary;
+  }
+  public void Dispose(){try{csv.Dispose();}finally{if(count>0)Summarize(Lang.T("Запись завершена",language));}}
+ }
+ internal sealed class Recorder:IDisposable {
+  public static readonly string Folder=Lang.Folder("Логи");
+  readonly GameScan scan=new GameScan();
+  sealed class Session {
+   public Game Game;public DateTime Started,RetryAt;
+   public GameLog Log;
+  }
+  readonly Dictionary<uint,Session> sessions=new Dictionary<uint,Session>();
+  readonly List<PendingSummary> pending=new List<PendingSummary>();
+  readonly string folder;
+  public Recorder():this(Folder){}
+  internal Recorder(string dir){folder=dir;}
+  public volatile string Name="",Error="";
+  public volatile bool PrimaryRecording;
+  public volatile uint FirstId;
+  public volatile string FirstFile="";
+  public DateTime Since;
+  public void SampleGames(Sample s,EventLogFeed events){
+   List<Game> list;
+   try{list=scan.Read();}catch{list=null;}
+   if(list==null){PrimaryRecording=false;Error=Lang.T("Нет списка игр");return;}
+   Record(s,events,list);
+  }
+  bool Finish(Session session,DateTime closedAt){
+   var log=session.Log;session.Log=null;
+   if(log==null)return true;
+   try{log.Dispose();return true;}
+   catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+   finally{
+    if(log.Pending!=null){
+     log.Pending.RetryAt=closedAt.AddSeconds(10);
+     pending.Add(log.Pending);
+    }
+   }
+   return false;
+  }
+  void RetrySummaries(DateTime now){
+   for(int i=pending.Count-1;i>=0;i--){
+    var file=pending[i];
+    if(file.RetryAt<=now&&(file.TryWrite(now)||file.Attempts>=7))pending.RemoveAt(i);
+   }
+  }
+  bool Write(Session session,Sample s,EventLogFeed events){
+   if(s.At<session.RetryAt)return false;
+   try{
+    if(session.Log==null)session.Log=new GameLog(session.Game,folder,events,s);
+    session.Log.Append(s,events);return true;
+   }catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Security.SecurityException){}
+   catch(ArgumentException){}catch(NotSupportedException){}
+   Finish(session,s.At);session.RetryAt=s.At.AddSeconds(10);return false;
+  }
+  internal void Record(Sample s,EventLogFeed events,List<Game> list){
+   // FPS targeting and the timer follow live processes, including when a
+   // particular game's files are unavailable. Publish them before any I/O.
+   var found=new HashSet<uint>();
+   Session first=null;
+   List<Session> replaced=null;
+   foreach(var game in list){
+    if(!found.Add(game.Id))continue;
+    Session session;
+    if(!sessions.TryGetValue(game.Id,out session)||session.Game.File!=game.File){
+     if(session!=null){
+      if(replaced==null)replaced=new List<Session>();
+      replaced.Add(session);
+     }
+     session=new Session{Game=game,Started=s.At};sessions[game.Id]=session;
+    }
+    if(first==null)first=session;
+   }
+   Since=first==null?DateTime.MinValue:first.Started;
+   FirstFile=first==null?"":first.Game.File;
+   FirstId=first==null?0:first.Game.Id;
+   Name=first==null?"":first.Game.Name+(found.Count>1?"  +"+(found.Count-1):"");
+   RetrySummaries(s.At);
+   bool csvError=false,summaryError=false,primaryOk=false;
+   if(replaced!=null)foreach(var old in replaced)if(!Finish(old,s.At))csvError=true;
+   if(found.Count!=sessions.Count)foreach(uint id in new List<uint>(sessions.Keys)){
+    if(found.Contains(id))continue;
+    var old=sessions[id];sessions.Remove(id);
+    if(!Finish(old,s.At))csvError=true;
+   }
+   foreach(var game in list){
+    if(!found.Remove(game.Id))continue;
+    var session=sessions[game.Id];
+    if(!Write(session,s,events))csvError=true;
+    else{
+     if(session==first)primaryOk=true;
+     if(session.Log.Pending!=null)summaryError=true;
+    }
+   }
+   PrimaryRecording=primaryOk;
+   Error=csvError?(primaryOk?Lang.T("Сбой записи другого лога"):Lang.T("Ошибка CSV")):summaryError||pending.Count>0?Lang.T("Сводка отложена"):"";
+  }
+  public void Dispose(){
+   foreach(var file in pending)file.TryWrite(DateTime.UtcNow);
+   foreach(var session in sessions.Values)Finish(session,DateTime.UtcNow);
+   sessions.Clear();pending.Clear();
+   Since=DateTime.MinValue;FirstId=0;PrimaryRecording=false;Name=FirstFile=Error="";
+  }
+ }
+}

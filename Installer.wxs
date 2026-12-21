@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Pulse" Language="1033" Version="1.4.0" Manufacturer="Sasha Kovalev" UpgradeCode="E5BB7E56-AD31-4557-8133-A985A1086B6A">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" Description="Pulse for Windows x64"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Pulse is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+    <Icon Id="Pulse.ico" SourceFile="Pulse.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Pulse.ico"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/SashaMelbourne/pulse"/>
+    <Property Id="ARPHELPLINK" Value="https://github.com/SashaMelbourne/pulse/issues"/>
+    <!-- Native Windows Installer progress in the user's system language. -->
+    <Property Id="LIMITUI" Value="1"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="CurrentLocation" Root="HKCU" Key="Software\SashaKovalev\Pulse" Name="InstallPath" Type="raw" Win64="yes"/>
+    </Property>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Pulse">
+            <Directory Id="LICENSEDIR" Name="Licenses"/>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="Core" Guid="A9989089-66CE-46FE-ABCA-CE558184DEC8" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\SashaKovalev\Pulse" Name="Installed" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\SashaKovalev\Pulse" Name="InstallPath" Type="string" Value="[INSTALLFOLDER]"/>
+        <File Id="Games" Source="bin\games.example.txt"/>
+        <File Id="Exe" Source="bin\Pulse.exe"/>
+        <File Id="Sensors" Source="bin\Pulse.Sensor.exe"/>
+        <File Id="RU" Source="bin\Guide.ru.txt"/>
+        <File Id="EN" Source="bin\Guide.en.txt"/>
+        <File Id="ZH" Source="bin\Guide.zh-CN.txt"/>
+        <Shortcut Id="PulseShortcut" Name="Pulse" Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Icon="Pulse.ico" Target="[#Exe]" />
+        <RemoveFolder Id="RemoveAppDir" Directory="INSTALLFOLDER" On="uninstall"/>
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="LICENSEDIR">
+      <Component Id="Notices" Guid="DEB8C6F9-AC0F-4FBB-8370-E4594342084D" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\SashaKovalev\Pulse" Name="Licenses" Type="integer" Value="1" KeyPath="yes"/>
+        <File Id="HidSharp" Source="bin\Licenses\HidSharp.txt"/>
+        <File Id="LHM" Source="bin\Licenses\LibreHardwareMonitor-notices.txt"/>
+        <File Id="DotNet" Source="bin\Licenses\Microsoft.NET.txt"/>
+        <File Id="MPL" Source="bin\Licenses\MPL-2.0.txt"/>
+        <File Id="PresentMon" Source="bin\Licenses\PresentMon.txt"/>
+        <File Id="NoticesFile" Source="bin\Licenses\Components.txt"/>
+        <RemoveFolder Id="RemoveLicenses" Directory="LICENSEDIR" On="uninstall"/>
+      </Component>
+    </DirectoryRef>
+    <Feature Id="Pulse" Title="Pulse" Level="1">
+      <ComponentRef Id="Core"/>
+      <ComponentRef Id="Notices"/>
+    </Feature>
+  </Product>
+</Wix>
